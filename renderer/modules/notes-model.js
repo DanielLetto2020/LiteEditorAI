@@ -499,3 +499,60 @@ export function formatNoteForTerminal(note, tr = defaultTr) {
   const subBlock = openSubs.map((s) => `- [ ] ${s.text.trim()}`).join('\n');
   return `${base}\n\n${tr('Подзадачи:')}\n${subBlock}`;
 }
+
+/**
+ * Склеивает искусственные переносы строк внутри абзацев (например, при копировании из терминала),
+ * сохраняя пустые строки, списки, заголовки, цитаты и блоки кода.
+ */
+export function unwrapLineBreaks(src) {
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let inFence = false;
+  let fenceChar = '';
+  let paraOpen = false;
+
+  const isListOrHeadingOrQuote = (s) => /^\s*(?:[-*•–—]|\d+[.)]|#{1,6}|>)\s+/.test(s);
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      if (!inFence) {
+        inFence = true;
+        fenceChar = fenceMatch[1][0];
+      } else if (fenceMatch[1][0] === fenceChar) {
+        inFence = false;
+        fenceChar = '';
+      }
+      out.push(raw.trimEnd());
+      paraOpen = false;
+      continue;
+    }
+
+    if (inFence) {
+      out.push(raw);
+      continue;
+    }
+
+    if (!trimmed) {
+      out.push('');
+      paraOpen = false;
+      continue;
+    }
+
+    if (isListOrHeadingOrQuote(raw)) {
+      out.push(raw.trimEnd());
+      paraOpen = true;
+      continue;
+    }
+
+    if (paraOpen && out.length) {
+      out[out.length - 1] = out[out.length - 1].trimEnd() + ' ' + trimmed;
+    } else {
+      out.push(trimmed);
+      paraOpen = true;
+    }
+  }
+
+  return out.join('\n');
+}

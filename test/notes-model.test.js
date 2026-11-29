@@ -18,7 +18,7 @@ function deq(a, b, msg) { assert.deepStrictEqual(a, b, msg); passed++; }
   const {
     normalizeNote, parseQuickInput, dueState, formatDueShort,
     computeNextRepeat, computeSnooze, notesToMarkdown, formatNoteForTerminal,
-    tagColorIndex, cleanTag, dayKey,
+    tagColorIndex, cleanTag, dayKey, unwrapLineBreaks,
   } = mod;
 
   // 1. normalizeNote: миграция старых записей и инвариант архива
@@ -137,6 +137,23 @@ function deq(a, b, msg) { assert.deepStrictEqual(a, b, msg); passed++; }
     const idx = tagColorIndex(tg);
     ok(idx >= 1 && idx <= 8, `tagColorIndex(${tg}) в 1..8`);
   }
+
+  // 8. unwrapLineBreaks
+  eq(
+    unwrapLineBreaks('  первая часть\n  продолжение строки\n  хвост.\n\n  второй абзац\n  ещё строка'),
+    'первая часть продолжение строки хвост.\n\nвторой абзац ещё строка',
+    'склеивает строки внутри абзаца и сохраняет пустые строки',
+  );
+  eq(
+    unwrapLineBreaks('Заголовок задачи\n\n- первый пункт\n  перенос пункта\n- второй пункт'),
+    'Заголовок задачи\n\n- первый пункт перенос пункта\n- второй пункт',
+    'сохраняет списки и склеивает перенесённое продолжение пункта',
+  );
+  eq(
+    unwrapLineBreaks('Текст\n```js\nconst a = 1;\nconst b = 2;\n```\nФинал'),
+    'Текст\n```js\nconst a = 1;\nconst b = 2;\n```\nФинал',
+    'не трогает переносы внутри блока кода',
+  );
 
   console.log(`✓ notes-model.test: ${passed} проверок пройдено`);
 })().catch((err) => {
