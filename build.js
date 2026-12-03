@@ -41,7 +41,7 @@ const opts = {
 // модуля, открытое после пересборки (лаунчер собирает при каждом запуске), догружало бы их по
 // старым именам. Чанк, которого нет в текущей сборке, удаляется, когда ему больше STALE_MS.
 const STALE_MS = 3 * 24 * 3600 * 1000;
-function pruneStaleChunks(metafile) {
+function pruneStaleChunks(metafile, { clean = false } = {}) {
   const current = new Set(Object.keys(metafile.outputs).map((p) => path.resolve(__dirname, p)));
   let entries;
   try { entries = fs.readdirSync(chunksDir); } catch (_) { return; }
@@ -49,6 +49,10 @@ function pruneStaleChunks(metafile) {
   for (const f of entries) {
     const full = path.join(chunksDir, f);
     if (current.has(full)) continue;
+    if (clean) {
+      try { fs.unlinkSync(full); } catch (_) {}
+      continue;
+    }
     try { if (now - fs.statSync(full).mtimeMs > STALE_MS) fs.unlinkSync(full); } catch (_) {}
   }
 }
@@ -86,7 +90,8 @@ function upToDate() {
 }
 
 async function run() {
-  if (process.argv.includes('--if-changed') && upToDate()) {
+  const cleanMode = process.argv.includes('--clean');
+  if (!cleanMode && process.argv.includes('--if-changed') && upToDate()) {
     console.log('[build] исходники не менялись — сборка пропущена');
     return;
   }
@@ -96,8 +101,8 @@ async function run() {
     console.log('[build] watching renderer + module shell…');
   } else {
     const r = await esbuild.build(opts);
-    pruneStaleChunks(r.metafile);
-    console.log('[build] renderer + module shell bundled');
+    pruneStaleChunks(r.metafile, { clean: cleanMode });
+    console.log(cleanMode ? '[build] renderer + module shell bundled (clean)' : '[build] renderer + module shell bundled');
   }
 }
 

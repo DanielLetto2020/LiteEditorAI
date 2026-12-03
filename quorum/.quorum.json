@@ -1,0 +1,3 @@
+{
+  "ignorePaths": [".data", "node_modules", "tests/fixtures"]
+}

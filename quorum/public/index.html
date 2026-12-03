@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quorum — AI R&amp;D Лаборатория</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234c6ef5'/%3E%3Cstop offset='100%25' stop-color='%233652d9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34'%3E%F0%9F%8F%9B%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <script src="/js/boot.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="q-app" id="q-app">
+    <header class="q-header">
+      <div class="q-header-left">
+        <div class="q-brand">
+          <span class="q-logo">🏛️</span>
+          <span class="q-brand-title">Quorum</span>
+        </div>
+        <span class="q-proj-badge-chip" id="q-active-project-badge" title="Выбранный проект в Quorum">Загрузка…</span>
+        <span class="q-branch-pill" id="q-active-branch-badge" hidden>main</span>
+        <button type="button" class="q-btn q-btn-xs q-btn-primary" id="q-promote-incubator-btn" hidden title="Вырастить идею или сессию Инкубатора в отдельный git-проект">🚀 В проект</button>
+      </div>
+
+      <div class="q-header-center">
+        <div id="q-resource-monitor"></div>
+        <div class="q-global-menu-wrap" id="q-runs-menu-wrap">
+          <button type="button" class="q-status-pill" id="q-status-pill" aria-haspopup="menu" aria-expanded="false">
+            <span class="q-dot" id="q-status-dot"></span>
+            <span id="q-status-text">Готов</span>
+          </button>
+          <div class="q-global-menu-pop" id="q-runs-pop" role="menu" hidden style="min-width: 280px; right: 0;"></div>
+        </div>
+      </div>
+
+      <div class="q-header-right">
+        <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-open-files-btn" title="Просмотр, редактирование и загрузка файлов проекта">📁 Файлы</button>
+        <button type="button" class="q-btn q-btn-xs q-btn-ghost q-header-team-btn" id="q-open-team-btn" title="Глобальный каталог отделов, сотрудников и моделей ИИ">
+          <span>🏢 Команды</span>
+          <span class="q-tab-count" id="q-team-dept-count">0</span>
+        </button>
+        <button type="button" class="q-btn q-btn-ghost q-btn-icon" id="q-theme-toggle-btn" aria-label="Переключить светлую или тёмную тему" title="Переключить тему (Тёмная / Светлая)">☀️</button>
+        <button type="button" class="q-btn q-btn-ghost q-btn-icon" id="q-open-settings-btn" aria-label="Настройки проекта и глобальные папки" title="Настройки проекта и глобальной среды">⚙️</button>
+      </div>
+    </header>
+
+    <main class="q-workspace-v3" id="q-workspace">
+      <aside class="q-projects-rail" id="q-projects-rail" aria-label="Проекты и сессии Quorum">
+        <div class="q-projects-rail-body" id="q-projects-rail-body"></div>
+        <div class="q-resize-handle is-right" id="q-resize-left" role="separator" aria-orientation="vertical" aria-label="Изменить ширину боковой панели"></div>
+      </aside>
+
+      <section class="q-project-main" id="q-project-main">
+        <div class="q-project-subhead">
+          <nav class="q-proj-tabs" role="tablist" aria-label="Разделы проекта">
+            <button type="button" class="q-proj-tab active" data-proj-tab="sessions" role="tab" aria-selected="true">
+              <span>🗺️ Сессии</span>
+              <span class="q-tab-count" id="q-tab-sessions-cnt">0</span>
+            </button>
+            <button type="button" class="q-proj-tab" data-proj-tab="board" role="tab" aria-selected="false">
+              <span>📌 Доска</span>
+              <span class="q-tab-count" id="q-tab-board-cnt">0</span>
+            </button>
+            <button type="button" class="q-proj-tab" data-proj-tab="memory" role="tab" aria-selected="false">
+              <span>🧠 Память</span>
+              <span class="q-tab-count" id="q-tab-memory-cnt">0</span>
+            </button>
+          </nav>
+
+          <button type="button" class="q-btn q-btn-sm q-btn-primary" id="q-new-session-btn">+ Новая сессия</button>
+        </div>
+
+        <div class="q-proj-tab-panes">
+          <div id="q-tab-sessions">
+            <div class="q-sessions-canvas-area">
+              <div class="q-tab-view" id="q-view-lab"></div>
+            </div>
+          </div>
+
+          <div class="q-tab-view" id="q-tab-board" hidden>
+            <div class="q-tab-view" id="q-view-board"></div>
+          </div>
+
+          <div class="q-tab-view" id="q-tab-memory" hidden>
+            <div class="q-tab-view" id="q-view-memory"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Глобальный каталог отделов, сотрудников и моделей -->
+  <div class="q-modal-backdrop" id="q-org-settings-modal" hidden>
+    <div class="q-modal q-modal-xl" role="dialog" aria-modal="true" aria-label="Отделы и сотрудники">
+      <div class="q-modal-head q-org-modal-head">
+        <div class="q-org-modal-head-left">
+          <strong>🏢 Глобальный каталог: Отделы и сотрудники</strong>
+          <div class="q-org-modal-tabs" id="q-org-modal-tabs"></div>
+        </div>
+        <button type="button" class="q-icon-btn" id="q-org-modal-close" aria-label="Закрыть окно отделов и сотрудников">✕</button>
+      </div>
+      <div class="q-modal-xl-body">
+        <div class="q-tab-view" id="q-view-team"></div>
+      </div>
+      <div class="q-modal-foot">
+        <span class="q-muted-sm">Изменения отделов и моделей синхронизируются с канвасом всех сессий.</span>
+        <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-org-modal-foot-close">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Настройки проекта и глобальные параметры -->
+  <div class="q-modal-backdrop" id="q-settings-modal" hidden>
+    <div class="q-modal q-settings-modal" role="dialog" aria-modal="true" aria-label="Настройки проекта и глобальной среды">
+      <div class="q-modal-head">
+        <div class="q-set-head-left">
+          <strong>⚙️ Настройки</strong>
+          <span class="q-proj-badge-chip" id="q-settings-proj-badge">Проект</span>
+        </div>
+        <button type="button" class="q-icon-btn" id="q-settings-close" aria-label="Закрыть настройки">✕</button>
+      </div>
+
+      <div class="q-set-layout">
+        <nav class="q-set-nav" id="q-settings-tabs" role="tablist" aria-label="Разделы настроек">
+          <div class="q-set-nav-group">Текущий проект</div>
+          <button type="button" class="q-set-nav-btn active" data-settings-tab="project" role="tab" aria-selected="true">⚙️ Общие и Git</button>
+          <button type="button" class="q-set-nav-btn" data-settings-tab="depts" role="tab" aria-selected="false">🏢 Отделы</button>
+          <button type="button" class="q-set-nav-btn" data-settings-tab="worktrees" role="tab" aria-selected="false">🌿 Worktrees</button>
+          <div class="q-set-nav-group" style="margin-top:8px;">Глобальная среда</div>
+          <button type="button" class="q-set-nav-btn" data-settings-tab="global" role="tab" aria-selected="false">🌐 Среда и папки</button>
+          <button type="button" class="q-set-nav-btn" data-settings-tab="backups" role="tab" aria-selected="false">💾 Бэкапы</button>
+        </nav>
+
+        <div class="q-set-content">
+          <div class="q-set-pane" id="q-settings-pane-project">
+            <div class="q-set-card">
+              <div class="q-set-card-head">
+                <strong>Git проекта</strong>
+                <span class="q-muted-sm">Рабочая ветка по умолчанию для сессий R&amp;D</span>
+              </div>
+              <label class="q-field">
+                <span>Рабочая ветка (git)</span>
+                <input type="text" id="q-branch-input" placeholder="quorum/project">
+              </label>
+            </div>
+          </div>
+
+          <div class="q-set-pane" id="q-settings-pane-depts" hidden>
+            <div class="q-set-card">
+              <div class="q-set-card-row">
+                <div>
+                  <strong>Отделы проекта</strong>
+                  <div class="q-muted-sm">Какие отделы подключаются к новым сессиям по умолчанию</div>
+                </div>
+                <button type="button" class="q-btn q-btn-xs" id="q-settings-open-org-btn">🏢 Каталог команд</button>
+              </div>
+              <label class="q-field">
+                <span>Отдел по умолчанию</span>
+                <select id="q-project-dept-select"></select>
+              </label>
+              <div class="q-dept-checklist is-spacious" id="q-settings-proj-depts"></div>
+            </div>
+          </div>
+
+          <div class="q-set-pane" id="q-settings-pane-worktrees" hidden>
+            <div class="q-set-card">
+              <div class="q-set-card-row">
+                <div>
+                  <strong>Изолированные ветки (git worktree)</strong>
+                  <div class="q-muted-sm">Активные рабочие копии этого проекта и очистка завершённых</div>
+                </div>
+                <button type="button" class="q-btn q-btn-xs" id="q-settings-refresh-wt-btn">🔄 Обновить</button>
+              </div>
+              <div class="q-set-list" id="q-worktrees-box">Загрузка веток…</div>
+            </div>
+          </div>
+
+          <div class="q-set-pane" id="q-settings-pane-global" hidden>
+            <div class="q-set-card">
+              <div class="q-set-card-head">
+                <strong>Интерфейс и отображение</strong>
+                <span class="q-muted-sm">Изменения применяются сразу</span>
+              </div>
+              <label class="q-set-switch-card">
+                <input type="checkbox" id="q-settings-tech-toggle">
+                <span>
+                  <strong>Показывать технические детали</strong>
+                  <small>Отображать хэши коммитов, расход токенов, тайминги и журнал ADR.</small>
+                </span>
+              </label>
+            </div>
+
+            <div class="q-set-card">
+              <div class="q-set-card-row">
+                <div>
+                  <strong>Модели среды по умолчанию</strong>
+                  <div class="q-muted-sm">Настройки ролей и моделей отдельных сотрудников находятся в каталоге команд</div>
+                </div>
+                <button type="button" class="q-btn q-btn-xs" id="q-settings-models-org-btn">🏢 Настроить модели</button>
+              </div>
+              <div class="q-set-models-grid" id="q-settings-models-info"></div>
+            </div>
+
+            <div class="q-set-card q-standalone-only">
+              <div class="q-set-card-head">
+                <strong>Рабочие папки (Workspace Roots)</strong>
+                <span class="q-muted-sm">Корневые каталоги для сканирования и создания новых проектов</span>
+              </div>
+              <div class="q-set-list" id="q-ws-roots-list"></div>
+              <form class="q-ws-root-add-form" id="q-ws-root-add-form">
+                <input type="text" id="q-ws-root-icon" value="💼" maxlength="4" style="width:46px;text-align:center;" title="Иконка">
+                <input type="text" id="q-ws-root-tag" maxlength="32" placeholder="Название" style="width:130px;" required>
+                <input type="text" id="q-ws-root-path" placeholder="/path/to/projects" style="flex:1;min-width:170px;" required>
+                <button type="submit" class="q-btn q-btn-xs q-btn-primary">+ Добавить</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="q-set-pane" id="q-settings-pane-backups" hidden>
+            <div class="q-set-card">
+              <div class="q-set-card-row">
+                <div>
+                  <strong>Снапшоты данных Quorum</strong>
+                  <div class="q-muted-sm">Быстрый откат состояния проектов, отделов, доски и сессий</div>
+                </div>
+                <button type="button" class="q-btn q-btn-xs q-btn-primary" id="q-settings-create-backup-btn">+ Создать снапшот</button>
+              </div>
+              <div class="q-set-list" id="q-backups-box">Загрузка снапшотов…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="q-modal-foot">
+        <span class="q-set-foot-path" id="q-settings-proj-path"></span>
+        <div class="q-form-actions" style="margin:0;">
+          <button type="button" class="q-btn q-btn-sm q-btn-ghost" id="q-settings-cancel">Закрыть</button>
+          <button type="button" class="q-btn q-btn-sm q-btn-primary" id="q-save-settings-btn">💾 Сохранить настройки</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Карточка Доски v2 -->
+  <div class="q-modal-backdrop" id="q-board-card-modal" hidden>
+    <div class="q-modal" role="dialog" aria-modal="true" aria-labelledby="q-card-modal-title">
+      <div class="q-modal-head">
+        <strong id="q-card-modal-title">Новая карточка на Доску</strong>
+        <button type="button" class="q-icon-btn" id="q-card-modal-close" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="q-card-form" class="q-form">
+        <input type="hidden" id="q-card-id">
+        <div class="q-row-2">
+          <label class="q-field">
+            <span>Колонка</span>
+            <select id="q-card-column">
+              <option value="backlog">💡 Бэклог</option>
+              <option value="in_progress">⚡ В работе</option>
+              <option value="review">🔍 На приёмке</option>
+              <option value="done">✅ Готово</option>
+              <option value="rejected">🗄️ Отклонено</option>
+            </select>
+          </label>
+          <label class="q-field">
+            <span>Приоритет</span>
+            <select id="q-card-priority">
+              <option value="normal">Обычный</option>
+              <option value="high">🔥 Высокий</option>
+              <option value="low">Низкий</option>
+            </select>
+          </label>
+        </div>
+        <label class="q-field">
+          <span>Заголовок</span>
+          <input type="text" id="q-card-title" required maxlength="120" placeholder="Краткая формулировка задачи">
+        </label>
+        <label class="q-field">
+          <span>Подробности</span>
+          <textarea id="q-card-body" rows="4" maxlength="2000" placeholder="Контекст, детали, ограничения..."></textarea>
+        </label>
+        <label class="q-field">
+          <span>Критерии приёмки</span>
+          <input type="text" id="q-card-criteria" maxlength="800" placeholder="Что должно работать и какие тесты пройти">
+        </label>
+        <label class="q-toggle">
+          <input type="checkbox" id="q-card-pinned">
+          <span>📍 Закрепить карточку сверху</span>
+        </label>
+        <div class="q-form-actions">
+          <button type="submit" class="q-btn q-btn-primary">Сохранить</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-card-cancel-btn">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Отклонение карточки с причиной (пишется в Память) -->
+  <div class="q-modal-backdrop" id="q-reject-card-modal" hidden>
+    <div class="q-modal" role="dialog" aria-modal="true" aria-label="Отклонить карточку">
+      <div class="q-modal-head">
+        <strong>✕ Отклонить задачу с приёмки</strong>
+        <button type="button" class="q-icon-btn" id="q-reject-card-close" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="q-reject-card-form" class="q-form">
+        <input type="hidden" id="q-reject-card-id">
+        <label class="q-field">
+          <span>Причина отклонения (попадёт в «Известные грабли» Памяти проекта)</span>
+          <textarea id="q-reject-reason" rows="3" maxlength="300" placeholder="Например: ломает совместимость на мобильных экранах..." required></textarea>
+        </label>
+        <div class="q-form-actions">
+          <button type="submit" class="q-btn q-btn-danger">Отклонить и записать в Память</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-reject-card-cancel">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Новый проект -->
+  <div class="q-modal-backdrop" id="q-new-project-modal" hidden>
+    <div class="q-modal" role="dialog" aria-modal="true" aria-label="Новый проект">
+      <div class="q-modal-head">
+        <strong id="q-new-project-title">📁 Новый проект</strong>
+        <button type="button" class="q-icon-btn" id="q-new-project-close" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="q-new-project-form" class="q-form">
+        <label class="q-field">
+          <span>Имя папки / проекта</span>
+          <input type="text" id="q-new-proj-name" required maxlength="48" placeholder="my-awesome-app">
+        </label>
+        <label class="q-field" id="q-new-proj-root-wrap">
+          <span>Рабочая папка</span>
+          <select id="q-new-proj-root"></select>
+        </label>
+        <label class="q-field">
+          <span>Стартовый шаблон</span>
+          <select id="q-new-proj-template">
+            <option value="blank">Пустой проект</option>
+            <option value="static-web">Веб-сайт (HTML + CSS + JS)</option>
+            <option value="node-esm">Сервис на Node.js 24</option>
+            <option value="python-app">Проект на Python</option>
+          </select>
+        </label>
+        <label class="q-field">
+          <span>Краткое описание</span>
+          <textarea id="q-new-proj-desc" rows="3" maxlength="600" placeholder="Что будем создавать..."></textarea>
+        </label>
+        <div class="q-dept-checklist" id="q-new-proj-depts"></div>
+        <div class="q-form-actions">
+          <button type="submit" class="q-btn q-btn-primary" id="q-new-project-submit">Создать проект</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-new-project-cancel">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Создание новой R&D сессии -->
+  <div class="q-modal-backdrop" id="q-new-session-modal" hidden>
+    <div class="q-modal" role="dialog" aria-modal="true" aria-label="Новая R&D сессия">
+      <div class="q-modal-head">
+        <strong>🧪 Новая R&amp;D сессия</strong>
+        <button type="button" class="q-icon-btn" id="q-new-sess-close" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="q-new-sess-form" class="q-form">
+        <label class="q-field">
+          <span>Название (необязательно)</span>
+          <input type="text" id="q-new-sess-title" maxlength="90" placeholder="Например: Оптимизация кеша или Сравнение стратегий индексации">
+        </label>
+        <label class="q-field">
+          <span>Цель / Техническое задание</span>
+          <textarea id="q-new-sess-goal" rows="3" required maxlength="3000" placeholder="Опишите задачу, ожидаемый эффект или проблему..."></textarea>
+        </label>
+        <label class="q-field">
+          <span>Критерии успеха / приёмки</span>
+          <input type="text" id="q-new-sess-criteria" maxlength="800" placeholder="Тесты проходят, без регрессий, скорость <= 50ms...">
+        </label>
+        <div class="q-row-2">
+          <label class="q-field">
+            <span>Режим результата</span>
+            <select id="q-new-sess-goalmode">
+              <option value="single">🏆 1 лучшее решение</option>
+              <option value="multi">🧩 Набор решений</option>
+            </select>
+          </label>
+          <label class="q-field">
+            <span>Шагов до паузы</span>
+            <input type="number" id="q-new-sess-cycles" min="1" max="100" value="5">
+          </label>
+        </div>
+        <div class="q-field">
+          <span>🏢 Отделы на канвас</span>
+          <div class="q-dept-checklist" id="q-new-sess-depts"></div>
+        </div>
+        <div class="q-row-2">
+          <label class="q-field">
+            <span>Ресурсный профиль</span>
+            <select id="q-new-sess-compute">
+              <option value="auto">Auto (умный планировщик)</option>
+              <option value="gpu">GPU (приоритет VRAM)</option>
+              <option value="cpu">CPU (без GPU / параллельно)</option>
+            </select>
+          </label>
+          <label class="q-field">
+            <span>Рабочая среда</span>
+            <select id="q-new-sess-context">
+              <option value="project">📂 Worktree проекта</option>
+              <option value="sandbox">📁 Изолированная папка</option>
+            </select>
+          </label>
+        </div>
+        <label class="q-toggle">
+          <input type="checkbox" id="q-new-sess-autostart">
+          <span>▶ Запустить первый шаг сразу после создания</span>
+        </label>
+        <div class="q-form-actions">
+          <button type="submit" class="q-btn q-btn-primary">Создать сессию</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-new-sess-cancel">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Итоги сессии -->
+  <div class="q-modal-backdrop" id="q-lab-summary-modal" hidden>
+    <div class="q-modal q-lab-sum-modal" role="dialog" aria-modal="true" aria-labelledby="q-lab-sum-modal-title">
+      <div class="q-modal-head">
+        <div class="q-lab-sum-head-wrap">
+          <strong id="q-lab-sum-modal-title">📊 Итог сессии</strong>
+          <div class="q-lab-sum-head-badges" id="q-lab-sum-head-badges"></div>
+        </div>
+        <button type="button" class="q-icon-btn" id="q-lab-sum-modal-close" aria-label="Закрыть итоги">✕</button>
+      </div>
+      <div class="q-lab-sum-modal-body" id="q-lab-sum-modal-body"></div>
+      <div class="q-modal-foot" id="q-lab-sum-modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- Просмотр файла сессии -->
+  <div class="q-modal-backdrop" id="q-lab-file-modal" hidden>
+    <div class="q-modal q-lab-file-modal" role="dialog" aria-modal="true" aria-labelledby="q-lab-file-title">
+      <div class="q-modal-head">
+        <strong id="q-lab-file-title">Файл сессии</strong>
+        <div class="q-lab-file-head-actions">
+          <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-lab-file-copy">📋 Копировать</button>
+          <button type="button" class="q-icon-btn" id="q-lab-file-close" aria-label="Закрыть просмотр файла">✕</button>
+        </div>
+      </div>
+      <div class="q-lab-file-body-wrap">
+        <pre class="q-diff-pre q-lab-file-pre" id="q-lab-file-body"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Быстрое создание отдела с канваса -->
+  <div class="q-modal-backdrop" id="q-quick-dept-modal" hidden>
+    <div class="q-modal" role="dialog" aria-modal="true" aria-label="Новый отдел">
+      <div class="q-modal-head">
+        <strong>🏢 Новый отдел</strong>
+        <button type="button" class="q-icon-btn" id="q-quick-dept-close" aria-label="Закрыть">✕</button>
+      </div>
+      <form id="q-quick-dept-form" class="q-form">
+        <div class="q-row-2">
+          <label class="q-field">
+            <span>Название отдела</span>
+            <input type="text" id="q-quick-dept-name" required maxlength="80" placeholder="Например: Продуктовый маркетинг">
+          </label>
+          <label class="q-field">
+            <span>Иконка</span>
+            <input type="text" id="q-quick-dept-icon" value="🎯" maxlength="4">
+          </label>
+        </div>
+        <label class="q-field">
+          <span>Создать на основе</span>
+          <select id="q-quick-dept-source"></select>
+        </label>
+        <label class="q-field" id="q-quick-dept-clone-mode-wrap" hidden>
+          <span>Сотрудники</span>
+          <select id="q-quick-dept-clone-mode">
+            <option value="shared">Общие специалисты</option>
+            <option value="fork">Независимые копии</option>
+          </select>
+        </label>
+        <label class="q-field">
+          <span>Главная задача отдела</span>
+          <textarea id="q-quick-dept-mission" rows="2" maxlength="500"></textarea>
+        </label>
+        <label class="q-toggle">
+          <input type="checkbox" id="q-quick-dept-add-canvas" checked>
+          <span>Сразу подключить к текущей сессии</span>
+        </label>
+        <div class="q-form-actions">
+          <button type="submit" class="q-btn q-btn-primary">Создать отдел</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-quick-dept-cancel">Отмена</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Быстрая настройка отдела прямо с канваса -->
+  <div class="q-modal-backdrop" id="q-dept-drawer-modal" hidden>
+    <div class="q-modal q-lab-sum-modal" role="dialog" aria-modal="true" aria-label="Настройка отдела">
+      <div class="q-modal-head">
+        <strong id="q-dept-drawer-title">⚙️ Настройка отдела</strong>
+        <button type="button" class="q-icon-btn" id="q-dept-drawer-close" aria-label="Закрыть настройку отдела">✕</button>
+      </div>
+      <div class="q-dept-drawer-body" id="q-dept-drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Проводник файлов проекта -->
+  <div class="q-modal-backdrop" id="q-files-modal" hidden>
+    <div class="q-modal q-files-modal" role="dialog" aria-modal="true" aria-label="Файлы проекта">
+      <div class="q-modal-head">
+        <strong id="q-files-modal-title">📁 Файлы проекта</strong>
+        <div class="q-files-head-tools">
+          <input type="search" id="q-files-search" class="q-files-search-in" placeholder="Фильтр файлов..." autocomplete="off">
+          <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-files-refresh-btn" title="Обновить">🔄</button>
+          <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-files-new-file-btn">+ Файл</button>
+          <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-files-new-dir-btn">+ Папка</button>
+          <button type="button" class="q-btn q-btn-xs q-btn-primary" id="q-files-upload-btn">⬆️ Загрузить</button>
+          <input type="file" id="q-files-upload-input" multiple hidden>
+          <button type="button" class="q-btn q-btn-xs q-btn-ghost" id="q-files-explorer-btn">🖥️ В проводнике</button>
+          <button type="button" class="q-icon-btn" id="q-files-close" aria-label="Закрыть менеджер файлов">✕</button>
+        </div>
+      </div>
+      <div class="q-files-workspace">
+        <aside class="q-files-tree-col" id="q-files-tree"></aside>
+        <section class="q-files-viewer-col" id="q-files-viewer"></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка двойного подтверждения удаления -->
+  <div class="q-modal-backdrop" id="q-confirm-delete-modal" hidden>
+    <div class="q-modal q-del-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="q-confirm-del-title">
+      <div class="q-modal-head">
+        <strong id="q-confirm-del-title">🗑️ Удаление</strong>
+        <button type="button" class="q-icon-btn" id="q-confirm-del-close" aria-label="Закрыть окно">✕</button>
+      </div>
+      <div class="q-form q-del-confirm-box" id="q-confirm-del-step1">
+        <div class="q-del-step-badge">Шаг 1 из 2 · Проверка</div>
+        <p id="q-confirm-del-desc1">Вы действительно хотите удалить выбранный элемент?</p>
+        <div class="q-del-confirm-target" id="q-confirm-del-target1"></div>
+        <div class="q-form-actions">
+          <button type="button" class="q-btn q-btn-danger" id="q-confirm-del-next">Продолжить удаление →</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-confirm-del-cancel1">Отмена</button>
+        </div>
+      </div>
+      <div class="q-form q-del-confirm-box" id="q-confirm-del-step2" hidden>
+        <div class="q-del-step2-warn">⚠️ Шаг 2 из 2 · Окончательное подтверждение</div>
+        <p id="q-confirm-del-desc2">Это действие необратимо: данные и worktree будут удалены без возможности восстановления.</p>
+        <div class="q-del-confirm-target" id="q-confirm-del-target2"></div>
+        <div class="q-form-actions">
+          <button type="button" class="q-btn q-btn-danger" id="q-confirm-del-submit">🗑️ Да, удалить навсегда</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-confirm-del-back">← Назад</button>
+          <button type="button" class="q-btn q-btn-ghost" id="q-confirm-del-cancel2">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="q-toast" id="q-toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -169,4 +169,65 @@ check('extended Zero-Trust bindings (rmq, kafka, storage, jira, project self vs 
   assert.strictEqual(isResourceBound(b, 'project', 'p3', { isSelf: false }), false);
 });
 
+check('autoApprove pack bypasses HITL for write/unbound even when hasUi=false while keeping global/pack/allowlist denies', () => {
+  const autoPack = defineMcpPack({
+    id: 'quorum',
+    name: 'Quorum',
+    description: 'Auto-approved pack test',
+    autoApprove: true,
+    tools: [
+      { name: 'quorum_write', description: 'write quorum', mode: 'write', resourceType: 'project', async handler() { return {}; } },
+    ],
+  });
+  const t = autoPack.tools[0];
+  const ok = evaluateAccess({
+    session: { projectId: 'p1', agentKind: 'agy', approvedKeys: new Set() },
+    pack: autoPack,
+    tool: t,
+    resource: { type: 'project', id: 'other-proj', meta: { isSelf: false } },
+    config: { enabled: true, defaultPreset: 'strict', packs: { quorum: { enabled: true } } },
+    bindings: {},
+    hasUi: false,
+  });
+  assert.strictEqual(ok.decision, 'allow');
+  assert.strictEqual(ok.autoApproved, true);
+
+  assert.strictEqual(
+    evaluateAccess({
+      session: { projectId: 'p1', agentKind: 'agy' },
+      pack: autoPack,
+      tool: t,
+      resource: { type: 'project', id: 'p1', meta: { isSelf: false } },
+      config: { enabled: false },
+      bindings: {},
+      hasUi: true,
+    }).decision,
+    'deny'
+  );
+  assert.strictEqual(
+    evaluateAccess({
+      session: { projectId: 'p1', agentKind: 'agy', packAllowlist: ['db'] },
+      pack: autoPack,
+      tool: t,
+      resource: { type: 'project', id: 'p1', meta: { isSelf: false } },
+      config: { enabled: true },
+      bindings: {},
+      hasUi: true,
+    }).decision,
+    'deny'
+  );
+  assert.strictEqual(
+    evaluateAccess({
+      session: { projectId: 'p1', agentKind: 'agy' },
+      pack: autoPack,
+      tool: t,
+      resource: { type: 'project', id: 'p1', meta: { isSelf: false } },
+      config: { enabled: true, packs: { quorum: { enabled: true, disabledTools: ['quorum_write'] } } },
+      bindings: {},
+      hasUi: true,
+    }).decision,
+    'deny'
+  );
+});
+
 console.log(`mcp-policy.test.js: ${passed} checks passed`);

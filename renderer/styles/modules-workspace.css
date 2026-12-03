@@ -2359,3 +2359,17 @@ body.pomo-compact .pomo-btn { padding: 6px 11px; font-size: 12px; }
 .agents-bar-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
 .agents-bar-fill { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; }
 .agents-bar-lbl { font-size: 10px; color: var(--text-mute); font-variant-numeric: tabular-nums; }
+
+/* ── Quorum (встроенная ИИ-команда · Лаборатория R&D) ── */
+#quorum-pane { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; position: relative; }
+.quorum-proj-lbl { font-size: 12px; color: var(--text-dim); margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.quorum-status-chip { font-size: 11px; padding: 2px 8px; border-radius: var(--r2); background: var(--bg-input); border: 1px solid var(--border); color: var(--text2); margin-right: 6px; }
+.quorum-status-chip.hidden { display: none; }
+.quorum-status-chip.busy { border-color: var(--accent); color: var(--text-hi); background: var(--accent-soft); }
+.quorum-status-chip.err { border-color: var(--red, var(--warn)); color: var(--red, var(--warn)); }
+.quorum-webview-host { flex: 1 1 auto; min-height: 0; display: flex; background: var(--bg); }
+.quorum-webview-host webview { width: 100%; height: 100%; display: flex; flex: 1 1 auto; border: 0; background: var(--bg); }
+.quorum-fallback { position: absolute; inset: 40px 0 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: var(--bg); color: var(--text); text-align: center; z-index: 4; }
+.quorum-fallback.hidden { display: none; }
+.quorum-fallback-msg { max-width: 480px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+

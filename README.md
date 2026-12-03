@@ -129,8 +129,9 @@ per-tab cryptographic token (`LITEEDITOR_MCP_TOKEN`) into every project PTY:
   *Deny*) whenever an agent touches an unbound resource or a `PROD` target.
 - **Modular MCP Store**: toggle individual packs and tools across **Databases** (9 read-only schema/table/DDL/query
   tools), **Servers & SSH** (11 read-only metrics/systemd/journalctl/logs/SFTP tools), **Containers** (8 read-only
-  Docker/Podman tools), **RabbitMQ** (7), **Kafka** (7), **S3 Object Storage** (6), **Jira** (6), **Notes & Tasks** (2)
-  and **Cross-project code & Git** (5 read-only tools with symlink, `.gitignore` and secret guards).
+  Docker/Podman tools), **RabbitMQ** (7), **Kafka** (7), **S3 Object Storage** (6), **Jira** (6), **Notes & Tasks** (2),
+  **Cross-project code & Git** (5 read-only tools with symlink, `.gitignore` and secret guards) and **Quorum v3** (33
+  tools for R&D sessions, hypothesis trees, Board v2, 4-shelf Memory, Incubator, departments and talent pool, with auto-detection by `cwd` in global mode).
 - **Project policies & `noCloud` protection**: choose between **Strict Zero-Trust**, the convenient preset
   **Allow all non-prod DBs & local containers (read-only)**, or **Custom** bindings; flag sensitive databases `noCloud` to
   block row egress to cloud CLI models (`claude`, `agy`, `codex`, `gemini`, `openrouter`), automatically redact secrets/URIs
@@ -138,7 +139,29 @@ per-tab cryptographic token (`LITEEDITOR_MCP_TOKEN`) into every project PTY:
 
 ![MCP Store modular pack catalog](assets/screenshots/mcp-store.png)
 
-### 5. Everything one click away
+### 5. Quorum v3 — built-in AI R&D Lab (`Ctrl+Shift+Q`)
+
+![Quorum v3 R&D Lab hypothesis tree and live inspector](assets/screenshots/quorum-lab.png)
+
+**Quorum v3** is a zero-dependency Node.js sidecar R&D studio running right inside LiteEditorAI (`quorum/`, orchestrating `agy` CLI with `Gemini 4 Neon` + `Gemini 4 Hydrogen`, plus `Codex` and `Claude` routing):
+
+- **Three workspaces in one rail**: **Projects** (automatically synced with your LiteEditor sidebar, categories and favourites, storing all Quorum state cleanly in `~/.LiteEditorAI/quorum-data/` without polluting target repos), **Idea Incubator** (prototype brand-new ideas in a sandbox and promote them straight into a full git project) and **Self-Evolution** (isolated research mode with *Protected Core* guards and read-only safety in packaged builds).
+- **Hypothesis-tree R&D Lab**: agents branch, deepen and cross-breed competing ideas (`branch`, `deepen`, `hybrid`) left-to-right on a Figma-style canvas inside isolated git worktrees (`experiments/<nodeId>/`), run real benchmarks and tests, eliminate dead ends with recorded reasons, compare leaders via blind A/B duels, schedule runs against live CPU / GPU / VRAM telemetry and export winning solutions to the Board, Project Memory or ADRs.
+- **Project Board v2 & 4-shelf Memory**: a 5-column Kanban board (*Backlog*, *In Progress*, *Review*, *Done*, *Rejected*) where a card can launch an R&D session and acceptance/rejection automatically feeds Project Memory; alongside 4-shelf Memory (**Rules**, **Barriers**, **Building Blocks**, **Environment**) with semantic deduplication, pinned entries and idempotent `AGENTS.md` sync.
+- **Departments, Talent Pool & 33 MCP tools**: configure multi-department AI teams with per-specialist models, DNA prompts, evolutionary ratings/strikes and strike-based rotation, and drive the entire lab from any terminal agent via the **Quorum v3** MCP pack.
+
+<details>
+<summary><b>More Quorum v3 views</b> (Board v2, 4-shelf Memory, Departments &amp; Team)</summary>
+
+![Quorum Board v2](assets/screenshots/quorum-board.png)
+
+![Quorum 4-shelf Project Memory](assets/screenshots/quorum-memory.png)
+
+![Quorum Departments and Talent Pool](assets/screenshots/quorum-team.png)
+
+</details>
+
+### 6. Everything one click away
 
 The sidebar holds your projects and three entries: **Find in all projects**, **Modules** and **More**. More
 slides out beside it with the rest of the menu — folders, recent projects, your own modules, view and tools,
@@ -203,6 +226,7 @@ next launch. Project-bound modules follow the active project.
 | 🔧 **Dev tools** | An offline swiss knife: **Base64 ↔ image** (drop a file in, get a data-URI with preview and dimensions, and back), **JSON viewer**, Base64 / URL / Hex / HTML entities, **JSON ↔ YAML**, query ↔ JSON, CSV ↔ JSON, JSONPath, hashes (MD5 / SHA-1/256/512), **JWT decoder**, Unix **timestamp** and **cron** (explained, with next runs), **line rejoin** (text mangled by terminal wrapping stitched back into paragraphs, keeping lists, tables and code), case / translit, string ops, regex tester, text diff, Lorem and fake-data generator, colour converter. |
 | 🚀 **HTTP client** | Built-in REST / GraphQL client: project & global collections, encrypted `{{var}}` environments + KeePass vault fill, detailed phase timings, **cURL**, **`.http`** and **OpenAPI 3 / Swagger 2** import/export, local port & OpenAPI auto-discovery, one-click send to agent terminal or viewer. |
 | 🤖 **Agent hub** | Mission Control for all active terminal agents: live card grid (project, Git branch, status, output tail), quick permission replies (`Yes`/`No`/`Enter` + inline text) without leaving the view, jump straight to any session and local 30-day work/wait telemetry. |
+| 🏛️ **Quorum** | Built-in AI R&D Lab (`Ctrl+Shift+Q`): Figma-style hypothesis tree in isolated git worktrees (`branch`/`deepen`/`hybrid`), CPU/GPU/VRAM scheduler, 5-column Board v2, 4-shelf Project Memory + `AGENTS.md` sync, Idea Incubator, global Departments & Talent Pool, and 33 MCP tools. |
 
 </details>
 
@@ -252,6 +276,7 @@ text to share it.
 | `Ctrl+Shift+E` | toggle Project dock inside the main window |
 | `Ctrl+Shift+M` | toggle right-hand MCP Tools panel |
 | `Ctrl+Shift+B` | toggle right-hand Live Preview panel |
+| `Ctrl+Shift+Q` | open Quorum AI R&D Lab |
 | `Ctrl+K` | command palette |
 | `Ctrl+P` / `Ctrl+Shift+P` | Quick Open (files, `#symbols`, `@outline`, `:line`) / editor command palette (Project) |
 | `Ctrl+F` / `Ctrl+Shift+F` | search in the terminal or file / find in all projects (files and terminal output) |

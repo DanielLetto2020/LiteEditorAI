@@ -105,15 +105,37 @@ amend、commit / push / pull / fetch）与底部的 Git 面板（带**彩色 SVG
   当智能体访问未绑定资源或 `PROD` 目标时，实时弹出人工审批卡片（*允许并绑定*、*本会话允许*、*仅此一次*、*拒绝*）。
 - **模块化 MCP Store**：自由开关各模块套件与单个工具 —— **数据库**（9 个只读结构/表/DDL/查询工具）、**服务器与 SSH**
   （11 个只读指标/systemd/日志/SFTP 工具）、**容器**（8 个只读 Docker/Podman 工具）、**RabbitMQ**（7）、
-  **Kafka**（7）、**对象存储 S3/MinIO**（6）、**Jira**（6）、**笔记与任务**（2）以及**跨项目代码与 Git**
-  （5 个只读工具，内置符号链接、`.gitignore` 与敏感文件保护）。
+  **Kafka**（7）、**对象存储 S3/MinIO**（6）、**Jira**（6）、**笔记与任务**（2）、**跨项目代码与 Git**
+  （5 个只读工具，内置符号链接、`.gitignore` 与敏感文件保护）以及 **Quorum v3**（33 个工具，全面管理 R&D 会话、假设树、看板 v2、四格记忆、孵化器、部门与人才库，全局模式下按 `cwd` 自动识别项目）。
 - **项目策略与 `noCloud` 保护**：支持**严格 Zero-Trust**、**允许所有非生产数据库与本地容器（只读）**预设或**自定义**绑定；
   标记 `noCloud` 的敏感库禁止向云端 CLI 模型（`claude`、`agy`、`codex`、`gemini`、`openrouter`）返回行数据，输出自动脱敏并记入
   `logs/mcp-audit-*.jsonl` 审计日志。一站式配置向导支持 Claude Code、`agy`、Codex 与 Gemini CLI。
 
 ![MCP Store 模块套件目录](assets/screenshots/mcp-store.png)
 
-### 5. 一切都只需点一下
+### 5. Quorum v3 — 内置 AI R&D 实验室（`Ctrl+Shift+Q`）
+
+![Quorum v3 R&D 实验室假设树与实时检视面板](assets/screenshots/quorum-lab.png)
+
+**Quorum v3** 是内置于 LiteEditorAI 的零外部依赖 Node.js 科研工作室（位于 `quorum/`，支持编排 `agy` CLI 的 `Gemini 4 Neon` + `Gemini 4 Hydrogen`，以及路由至 `Codex` 和 `Claude`）：
+
+- **三大工作空间**：**项目**（与 LiteEditor 侧边栏、分组及收藏自动同步，所有数据集中存储在 `~/.LiteEditorAI/quorum-data/`，不污染目标仓库）、**创意孵化器**（在沙箱中验证全新创意并一键提升为独立 git 项目）以及**自我演进**（受 *Protected Core* 保护的独立研究模式，打包版默认只读）。
+- **假设树 R&D 实验室**：智能体在隔离的 git worktree（`experiments/<nodeId>/`）中从左到右展开假设树（`branch`、`deepen`、`hybrid`），运行真实基准测试与单元测试，淘汰失败路线并记录原因，通过盲测 A/B 对决比较方案，结合 CPU / GPU / VRAM 实时负载调度，并将胜出方案导出至看板、项目记忆或 ADR。
+- **项目看板 v2 与四格记忆**：5 列看板（*待办*、*进行中*、*待验收*、*已完成*、*已拒绝*）支持从卡片直接启动 R&D 会话，验收或拒绝自动沉淀到项目记忆；四格记忆（**规则与架构**、**已知陷阱**、**可用积木**、**环境信息**）支持语义去重、条目固定与 `AGENTS.md` 幂等同步。
+- **部门、人才库与 33 个 MCP 工具**：支持多部门 AI 团队配置、成员独立模型与 DNA 提示词、基于评价与失误记点的进化轮换机制，并可通过 **Quorum v3** MCP 套件在任意终端智能体中完整操控。
+
+<details>
+<summary><b>更多 Quorum v3 界面</b>（看板 v2、四格记忆、部门与团队）</summary>
+
+![Quorum 看板 v2](assets/screenshots/quorum-board.png)
+
+![Quorum 四格项目记忆](assets/screenshots/quorum-memory.png)
+
+![Quorum 部门与人才库](assets/screenshots/quorum-team.png)
+
+</details>
+
+### 6. 一切都只需点一下
 
 侧边栏里是你的项目和三个入口：**在所有项目中查找**、**模块**和**更多**。「更多」会从侧边栏旁滑出，
 里面是其余全部菜单 —— 文件夹、最近打开的项目、你自己的模块、视图与工具、帮助，以及所有内置模块。
@@ -173,6 +195,7 @@ amend、commit / push / pull / fetch）与底部的 Git 面板（带**彩色 SVG
 | 🔧 **开发工具** | 一把离线瑞士军刀：**Base64 ↔ 图片**（拖入文件即可）、**JSON 查看器**、Base64 / URL / Hex / HTML 实体、**JSON ↔ YAML**、query ↔ JSON、CSV ↔ JSON、JSONPath、哈希（MD5 / SHA-1/256/512）、**JWT 解码**、Unix **时间戳**与 **cron**（带解释和下次运行时间）、**行拼接**（被终端换行撕碎的文本重新拼回段落，保留列表、表格和代码）、大小写 / 转写、字符串操作、正则测试、文本差异、Lorem 与假数据生成、颜色转换。 |
 | 🚀 **HTTP 客户端** | 内置 REST / GraphQL 客户端：项目/全局集合、`safeStorage` 加密的 `{{var}}` 环境与保险箱填充、详细阶段耗时、**cURL** / **`.http`** / **OpenAPI 3 & Swagger 2** 导入导出、本地端口与 OpenAPI 自动发现，并支持一键发送结果给终端智能体或查看器。 |
 | 🤖 **智能体中心** | 所有活跃终端智能体的任务总控台：实时卡片网格（项目、Git 分支、状态、输出尾部）、无需切换标签的快速回复（`是`/`否`/`Enter` + 文本输入）、一键跳转对应会话及本地 30 天工作/等待统计。 |
+| 🏛️ **Quorum** | 内置 AI R&D 实验室（`Ctrl+Shift+Q`）：隔离 git worktree 中的假设树（`branch`/`deepen`/`hybrid`）、CPU/GPU/VRAM 调度器、5 列看板 v2、四格项目记忆 + `AGENTS.md` 同步、创意孵化器、全局部门与人才库及 33 个 MCP 工具。 |
 
 </details>
 
@@ -202,6 +225,7 @@ amend、commit / push / pull / fetch）与底部的 Git 面板（带**彩色 SVG
 | `Ctrl+Shift+E` | 在主窗口中固定/隐藏右侧「项目」面板 |
 | `Ctrl+Shift+M` | 显示/隐藏右侧「MCP 工具」面板 |
 | `Ctrl+Shift+B` | 显示/隐藏右侧实时预览面板（Live Preview） |
+| `Ctrl+Shift+Q` | 打开 Quorum AI R&D 实验室 |
 | `Ctrl+K` | 命令面板 |
 | `Ctrl+P` / `Ctrl+Shift+P` | 快速跳转（文件、`#符号`、`@大纲`、`:行号`）/ 项目编辑器命令面板 |
 | `Ctrl+F` / `Ctrl+Shift+F` | 在终端或文件中搜索 / 在所有项目中查找（文件与终端输出） |
