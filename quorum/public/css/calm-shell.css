@@ -1,0 +1,578 @@
+/* Global Calm Studio Shell, Header, Collapsible Sidebar & 3-tier Buttons */
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+body:not(.show-tech-details) .q-tech-only {
+  display: none !important;
+}
+
+/* Header */
+.q-header {
+  height: 54px;
+  padding: 0 var(--sp-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  gap: var(--sp-3);
+  max-width: 100%;
+  min-width: 0;
+  z-index: 100;
+}
+
+.q-header-left {
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.q-brand {
+  gap: var(--sp-2);
+}
+
+.q-brand-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background: none;
+  -webkit-text-fill-color: initial;
+  color: var(--text);
+}
+
+.q-header-team-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.q-tab-count {
+  font-size: var(--fs-xs);
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Status Pill - calm when idle, emphasized only when busy/awaiting */
+.q-status-pill {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+}
+
+.q-status-pill.is-busy {
+  background: var(--st-info-bg);
+  border-color: var(--st-info-border);
+  color: var(--st-info-fg);
+}
+
+.q-dot.busy {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.q-dot.ok {
+  background: var(--st-success-fg);
+}
+
+/* Unified Production Button System */
+.q-btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 7px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.q-btn:hover:not(:disabled) {
+  transform: none;
+  filter: none;
+  background: var(--surface-muted);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.q-btn.q-btn-sm {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  border-radius: 7px;
+}
+
+.q-btn.q-btn-xs {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: var(--fs-xs);
+  border-radius: 6px;
+}
+
+.q-btn.q-btn-icon {
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+}
+
+.q-btn-primary {
+  background: var(--accent);
+  color: var(--accent-contrast, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, #000000);
+  font-weight: 650;
+}
+
+.q-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast, #ffffff);
+}
+
+.q-btn-approve {
+  background: var(--st-success-bg);
+  color: var(--st-success-fg);
+  border: 1px solid var(--st-success-border);
+  font-weight: 650;
+}
+
+.q-btn-approve:hover:not(:disabled) {
+  background: var(--st-success-solid);
+  color: #ffffff;
+  border-color: var(--st-success-solid);
+}
+
+.q-btn-ghost {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--text-2);
+}
+
+.q-icon-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.q-btn-ghost:hover:not(:disabled),
+.q-icon-btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.q-btn-ghost.is-active,
+.q-btn-ghost.active {
+  background: var(--accent-soft);
+  border-color: var(--st-info-border);
+  color: var(--accent-text);
+}
+
+.q-btn-danger {
+  background: var(--st-danger-bg);
+  color: var(--st-danger-fg);
+  border: 1px solid var(--st-danger-border);
+  box-shadow: none;
+}
+
+.q-btn-danger:hover:not(:disabled) {
+  background: var(--st-danger-solid);
+  color: #ffffff;
+  border-color: var(--st-danger-solid);
+}
+
+.q-btn:focus-visible,
+.q-icon-btn:focus-visible,
+.q-proj-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.q-app {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.q-session-item {
+  border-radius: var(--r-md);
+  padding: var(--sp-2) 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.q-session-item.active {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.q-session-item-title {
+  font-size: var(--fs-sm);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.q-session-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.q-session-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.q-session-item-top,
+.q-muted-sm {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.q-session-item [data-del-sess] {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.q-session-item:hover [data-del-sess],
+.q-session-item:focus-within [data-del-sess] {
+  opacity: 1;
+}
+
+/* Modals & Inputs */
+.q-modal-backdrop {
+  background: rgba(10, 12, 16, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+.q-modal {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-modal);
+}
+
+.q-modal-head {
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+
+.q-field span {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.q-field input,
+.q-field select,
+.q-field textarea,
+.q-dept-dna-in,
+.q-lab-node-search {
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  padding: 7px 10px;
+}
+
+.q-field input:focus,
+.q-field select:focus,
+.q-field textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.q-toast {
+  background: var(--surface-muted);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
+}
+
+/* Modal Department Checklists */
+.q-header-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--sp-2);
+}
+
+.q-ws-root-tag {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.q-ws-root-add-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.q-ws-root-add-form input {
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  padding: 7px 9px;
+}
+
+.q-dept-checklist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.q-dept-chk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.q-dept-chk input[type='checkbox'] {
+  width: auto !important;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+}
+
+.q-dept-chk:hover {
+  border-color: var(--border-strong);
+}
+
+.q-dept-chk.is-on {
+  background: var(--accent-soft);
+  border-color: var(--st-info-border);
+}
+
+/* Breakpoints: clean 1100 / 860 / 640 */
+@media (max-width: 1100px) {
+  .q-header {
+    height: auto;
+    min-height: 54px;
+    padding: 8px var(--sp-3);
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 860px) {
+  .q-resize-handle {
+    display: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .q-header {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .q-header-left {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}
+
+/* Header Runs Popover */
+.q-global-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.q-global-menu-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 260px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-float);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 90;
+}
+
+.q-global-menu-pop[hidden] {
+  display: none !important;
+}
+
+/* 2-Step Custom Delete Confirm Modal */
+.q-del-confirm-modal {
+  max-width: 460px;
+  width: calc(100vw - 24px);
+}
+
+.q-del-confirm-box {
+  padding: var(--sp-4) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.q-del-confirm-box[hidden] {
+  display: none !important;
+}
+
+.q-del-step-badge {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.q-del-step2-warn {
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--st-danger-bg);
+  border: 1px solid var(--st-danger-border);
+  color: var(--st-danger-fg);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.q-del-confirm-target {
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Sliding Window Sentinels for Chat Feeds */
+.q-win-sentinel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  margin: 4px 0;
+  border-radius: var(--r-md);
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+
+.q-win-sentinel-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Draggable Column Resizer Handles */
+.q-resize-handle {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 10px;
+  z-index: 25;
+  cursor: col-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.q-resize-handle.is-right {
+  right: 0;
+}
+
+.q-resize-handle.is-left {
+  left: 0;
+}
+
+.q-resize-handle::after {
+  content: "";
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 0.14s ease;
+}
+
+.q-resize-handle:hover::after,
+.q-resize-handle.is-resizing::after {
+  background: var(--accent);
+}
+
+body.q-col-resizing,
+body.q-col-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.q-col-resizing iframe {
+  pointer-events: none !important;
+}

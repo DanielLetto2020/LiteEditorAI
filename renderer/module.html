@@ -789,6 +789,21 @@
           </div>
         </div>
       </section>
+
+      <!-- Quorum module: встроенная ИИ-команда (Лаборатория R&D) -->
+      <section id="quorum-pane" class="hidden">
+        <div class="pane-head">
+          <span>Quorum</span>
+          <span id="quorum-proj-lbl" class="quorum-proj-lbl"></span>
+          <div class="drag-space-static"></div>
+          <span id="quorum-status-chip" class="quorum-status-chip hidden"></span>
+          <button id="quorum-reload" class="icon-btn" title="Перезагрузить интерфейс" data-icon="refresh"></button>
+          <button id="quorum-restart" class="icon-btn" title="Перезапустить сервер Quorum" data-icon="play"></button>
+        </div>
+        <div id="quorum-webview-host" class="quorum-webview-host"></div>
+        <div id="quorum-fallback" class="quorum-fallback hidden"></div>
+      </section>
+
       <!-- Интерактивная строка состояния окна. -->
       <footer id="mw-status" class="mw-status">
         <button id="st-branch" class="st-item st-btn hidden" type="button" title="Текущая ветка — открыть историю и ветки (Alt+9)" data-icon="git" data-icon-size="13"><span id="st-branch-name"></span></button>

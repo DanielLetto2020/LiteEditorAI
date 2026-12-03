@@ -3,6 +3,42 @@
 Все заметные изменения LiteEditorAI. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 нумерация — [SemVer](https://semver.org/lang/ru/). Проект в стадии **alpha**.
 
+## [1.1.291] — 2026-12-03
+
+**Крупный релиз: встроенная автономная AI R&D-лаборатория Quorum v3 (`Ctrl+Shift+Q`) без внешних зависимостей, 33 новых MCP-инструмента в Zero-Trust MCP Store (всего 10 паков), 4-полочная Память проекта, Доска v2, глобальный каталог отделов и 4 раунда усиления безопасности и надёжности.**
+
+### ✨ Добавлено
+
+- **Встроенный модуль Quorum v3 (`quorum/`, `lib/quorum-service.js`, `lib/ipc/quorum.js`, `renderer/modules/quorum.js`):**
+  - автономный Node.js ESM sidecar (0 внешних npm-зависимостей в `quorum/package.json`), запускаемый на `127.0.0.1` с одноразовым токеном и отображаемый в изолированном `<webview partition="persist:lite-quorum">` с preload-мостом `lib/quorum-webview-preload.js`;
+  - три пространства в едином сайдбаре: **Проекты** (двухуровневый rail с синхронизацией категорий, избранного и аккордеонов LiteEditor), **Инкубатор идей** (песочница прототипов с промоутом в git-проект и переносом существующих сессий) и **Саморазвитие** (изолированные эксперименты с защитой *Protected Core* и read-only режимом в packaged-сборках);
+  - централизованное хранилище в `~/.LiteEditorAI/quorum-data/` (без засорения целевых репозиториев), непереключающая синхронизация проектов и живой SSE-стрим обновлений (`sse-sync.js`).
+- **Движок R&D-лабораторий (`LabEngine`, `quorum/src/lab-engine.mjs`, `lab-accelerator.mjs`, `lab-telegraph.mjs`, `resource-scheduler.mjs`):**
+  - интерактивное дерево гипотез слева направо (`branch`, `deepen`, `hybrid`) на Figma-канвасе с панорамированием, зумом к курсору и карточками отделов;
+  - строго изолированное прототипирование внутри `experiments/<nodeId>/` в `QUORUM_DATA_DIR/worktrees/`, прогон бенчмарков и тестов, отсев тупиков с фиксацией причины, слепые A/B дуэли, турнирный кроссовер и salvage тестов;
+  - ускорители исполнения: baseline cache, two-stage funnel, pipeline overlap, telegraph-компактизация памяти/доски, автовосстановление при auth/geo-паузах, веб-исследования с 24h TTL-кэшем (`web-research.mjs`) и планировщик ресурсов CPU/GPU/VRAM с coalescing GPU-зондов;
+  - экспорт результатов на **Доску**, в **Память** или как **ADR** (`adr-exporter.mjs`), 5-вкладочные настройки и встроенный файловый проводник worktree.
+- **Проектная Доска v2, 4-полочная Память, Отделы и TalentPool:**
+  - 5-колоночный канбан (`backlog`, `in_progress`, `review`, `done`, `rejected`) с запуском R&D-сессии с карточки и автозаписью выводов при приёмке/отклонении в Память;
+  - 4-полочная Память проекта (`rules`, `barriers`, `buildingBlocks`, `environment`) с семантической дедупликацией (`text-similarity.mjs`), закреплением записей, паспортом репозитория и идемпотентной синхронизацией `AGENTS.md`;
+  - глобальный каталог отделов (`department-store.mjs`) и пул талантов (`talent-pool.mjs`) с клонированием отделов, маршрутизацией моделей (`agy` CLI `Gemini 4 Neon` + `Gemini 4 Hydrogen`, `codex`, `claude`), DNA-промптами, рейтингом, страйками и ротацией.
+- **Zero-Trust MCP-пак `quorum` (`lib/mcp/packs/quorum.js`, 33 инструмента) и глобальный режим по `cwd`:**
+  - 33 инструмента для полного управления проектами, R&D-сессиями, узлами дерева гипотез, кроссоверами, директивами, файлами worktree, Доской v2, 4-полочной Памятью, отделами, кадрами и Инкубатором (всего **10 паков** в MCP Store);
+  - автоопределение активного проекта по `cwd` для внешних CLI-сессий в глобальном режиме и обновлённые политики авто-одобрения для `quorum_*`.
+
+### 🔒 Безопасность и надёжность
+
+- **4 раунда аудита и харденинга Quorum (`quorum/`):**
+  - защита от CSRF между локальными портами, строгая проверка `Host` и `x-quorum-token`, защита от XSS и обхода путей (`assertPathInside` с `realpath`), блокировка утечек `.git` raw-доступа и MIME-bypass;
+  - устранение гонок состояний и утечек дочерних процессов, атомарная сериализуемая запись JSON-сторов, ротируемые бэкапы (`backup-manager.mjs`), обратимая миграция v2→v3 и read-only блокировка записи в `selfDevReadOnly`.
+- **Интеграция и сборка релиза:** `quorum/**` добавлен в `build.extraResources`, `lib/quorum-webview-preload.js` в `build.asarUnpack`, а `npm run test:quorum` включён обязательным шагом в `.github/workflows/ci.yml` и `.github/workflows/release.yml`.
+
+### 🌐 Локализация, тесты и документация
+
+- Локали `locales/ru.json`, `locales/en.json` и `locales/zh.json` доведены до 100% (`5894/5894` строк, удалены 9 устаревших ключей).
+- Добавлены 185 автотестов Quorum (`npm run test:quorum`), 113 проверок хост-контракта `test/quorum-service.test.js`, тесты MCP-пака `test/mcp-quorum.test.js`, расширен `test/mcp-policy.test.js`, и верификация Внешним Судьёй `npm run test:quorum:verify` (Mutation Score `104/104` = `100%`).
+- Обновлены `README.md`, `README.ru.md`, `README.zh.md` и добавлены 4 свежих скриншота Quorum (`quorum-lab.png`, `quorum-board.png`, `quorum-memory.png`, `quorum-team.png`) плюс обновлённые `modules.png` и `mcp-store.png`.
+
 ## [1.1.252] — 2026-11-29
 
 **Удобный и чистый интерфейс модуля «Задачи» и «Календарь» в палитре «Графит», кнопка переключения раскладки и новая функция «Без переносов» для текста из терминала.**
@@ -3370,6 +3406,7 @@ AGENTS.md как граф на канве), и **цветной пульт** —
 [1.0.97]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.0.97
 [1.0.96]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.0.96
 [1.1.123]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.123
+[1.1.291]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.291
 [1.1.252]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.252
 [1.1.251]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.251
 [1.1.250]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.250

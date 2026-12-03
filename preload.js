@@ -841,4 +841,32 @@ if (canExposeLiteBridge()) contextBridge.exposeInMainWorld('lite', {
     onUpdate: (cb) => { const h = (_e, p) => cb(p || {}); ipcRenderer.on('agents:update', h); return () => ipcRenderer.removeListener('agents:update', h); },
     onQuickReply: (cb) => { const h = (_e, p) => cb(p || {}); ipcRenderer.on('agents:quickReply', h); return () => ipcRenderer.removeListener('agents:quickReply', h); },
   },
+
+  quorum: {
+    start: () => ipcRenderer.invoke('quorum:start'),
+    stop: () => ipcRenderer.invoke('quorum:stop'),
+    restart: () => ipcRenderer.invoke('quorum:restart'),
+    applySelfUpdate: (payload) => ipcRenderer.invoke('quorum:applySelfUpdate', payload || {}),
+    status: () => ipcRenderer.invoke('quorum:status'),
+    abort: (opts) => ipcRenderer.invoke('quorum:abort', opts || {}),
+    switchProject: (opts) => ipcRenderer.invoke('quorum:switchProject', opts || {}),
+    setMode: (mode) => ipcRenderer.invoke('quorum:setMode', mode),
+    openFile: (info) => ipcRenderer.invoke('quorum:openFile', info || {}),
+    reportRuns: (report) => ipcRenderer.send('quorum:runsReport', report || {}),
+    onRunsChanged: (cb) => {
+      const h = (_e, p) => cb(p || {});
+      ipcRenderer.on('quorum:runs-changed', h);
+      return () => ipcRenderer.removeListener('quorum:runs-changed', h);
+    },
+    onRestarted: (cb) => {
+      const h = (_e, p) => cb(p || {});
+      ipcRenderer.on('quorum:restarted', h);
+      return () => ipcRenderer.removeListener('quorum:restarted', h);
+    },
+    onProjectsSynced: (cb) => {
+      const h = (_e, p) => cb(p || {});
+      ipcRenderer.on('quorum:projects-synced', h);
+      return () => ipcRenderer.removeListener('quorum:projects-synced', h);
+    },
+  },
 });

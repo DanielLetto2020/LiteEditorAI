@@ -63,6 +63,7 @@ jobs:
           npm run lint
           npm run typecheck
           npm test
+          npm run test:quorum
 
       - name: Bundle renderer
         run: node build.js

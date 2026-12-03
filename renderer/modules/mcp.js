@@ -628,6 +628,12 @@ export function initMcp(host) {
 
   async function openConnectModal() {
     const p = (getActiveProject ? getActiveProject() : null) || { id: '__global__', name: 'Общее', path: '' };
+    const hasProj = !!(p && p.id && p.id !== '__global__');
+    let scopeGlobal = true;
+    const targetScope = () => (scopeGlobal || !hasProj
+      ? { id: '__global__', name: 'Все проекты (авто по папке)', path: '' }
+      : { id: p.id, name: p.name || p.id, path: p.path || '' });
+
     const { m, close } = makeModal(`
       <div class="shead" style="padding:0 0 8px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;">
         <h3 style="margin:0;font-size:15px;">Подключить CLI-агента к MCP Hub</h3>
@@ -645,23 +651,37 @@ export function initMcp(host) {
     m.querySelector('#mcp-cn-x').appendChild(icon('x', 16));
     m.querySelector('#mcp-cn-x').onclick = close;
     m.querySelector('#mcp-cn-ok').onclick = close;
-    m.querySelector('#mcp-cn-revoke').onclick = async () => {
-      await lite.mcp.revokeTokens(p.id);
-      toast('Ручные токены проекта отозваны');
-      load('claude');
-    };
 
     const body = m.querySelector('#mcp-cn-body');
-    let curAgent = 'claude';
+    let curAgent = 'agy';
+
+    m.querySelector('#mcp-cn-revoke').onclick = async () => {
+      const sc = targetScope();
+      await lite.mcp.revokeTokens(sc.id);
+      toast('Ручные токены отозваны');
+      load(curAgent);
+    };
 
     const load = async (agentKind) => {
       curAgent = agentKind;
-      const res = await lite.mcp.agentSnippets({ agentKind, projectId: p.id, projectName: p.name });
+      const sc = targetScope();
+      const res = await lite.mcp.agentSnippets({ agentKind, projectId: sc.id, projectName: sc.name });
       body.replaceChildren();
 
-      const note = el('div', null, 'В терминалах самого LiteEditor переменные окружения MCP передаются автоматически каждой вкладке. Кнопка ниже нужна, чтобы зарегистрировать LiteEditor MCP глобально или для CLI-запусков.');
+      const note = el('div', null, 'В терминалах самого LiteEditor переменные окружения MCP передаются автоматически каждой вкладке. В глобальном режиме внешняя сессия сама определяется по рабочей папке (cwd) и получает доступ к своему проекту и Quorum.');
       note.style.fontSize = '12px'; note.style.color = 'var(--text-dim)';
       body.appendChild(note);
+
+      if (hasProj) {
+        const scopeTabs = el('div', 'mcp-tabs');
+        scopeTabs.style.alignSelf = 'flex-start';
+        const bGlob = el('button', 'mcp-tab' + (scopeGlobal ? ' on' : ''), 'Глобально (авто по папке)');
+        bGlob.onclick = () => { scopeGlobal = true; load(curAgent); };
+        const bProj = el('button', 'mcp-tab' + (!scopeGlobal ? ' on' : ''), `Проект: ${p.name || p.id}`);
+        bProj.onclick = () => { scopeGlobal = false; load(curAgent); };
+        scopeTabs.append(bGlob, bProj);
+        body.appendChild(scopeTabs);
+      }
 
       const tabs = el('div', 'mcp-tabs');
       tabs.style.alignSelf = 'flex-start';
@@ -682,7 +702,7 @@ export function initMcp(host) {
       const bAuto = el('button', 'btn primary', 'Подключить автоматически');
       bAuto.onclick = async () => {
         bAuto.disabled = true;
-        const r = await lite.mcp.connectAgent({ agentKind: curAgent, projectId: p.id, projectName: p.name, projectPath: p.path });
+        const r = await lite.mcp.connectAgent({ agentKind: curAgent, projectId: sc.id, projectName: sc.name, projectPath: sc.path });
         bAuto.disabled = false;
         if (r && r.ok) toast(`Агент ${curAgent} подключён к MCP Hub`);
         else toast((r && r.error) || 'Не удалось подключить', { kind: 'err', ttl: 7000 });
@@ -693,7 +713,7 @@ export function initMcp(host) {
       body.appendChild(acts);
     };
 
-    load('claude');
+    load('agy');
   }
 
   function init() {

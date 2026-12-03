@@ -42,6 +42,7 @@ module.exports = [
       'release/**',
       'reports/**',           // отчёт Stryker
       '.stryker-tmp/**',
+      'quorum/**',
     ],
   },
 

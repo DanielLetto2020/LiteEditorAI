@@ -29,7 +29,9 @@ jobs:
         run: npm run typecheck
 
       - name: Unit tests
-        run: npm test
+        run: |
+          npm test
+          npm run test:quorum
 
       - name: Check i18n coverage
         run: node scripts/i18n-extract.js --check

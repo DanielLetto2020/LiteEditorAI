@@ -42,6 +42,8 @@ const { registerIterflowIpc, ITERFLOW_HANDLES } = require('./lib/ipc/iterflow');
 const { registerSeoIpc, SEO_HANDLES } = require('./lib/ipc/seo');
 const { registerContainersIpc, CONTAINERS_HANDLES, CONTAINERS_ONS } = require('./lib/ipc/containers');
 const { registerVoiceIpc } = require('./lib/ipc/voice');
+const { createQuorumService } = require('./lib/quorum-service');
+const { registerQuorumIpc } = require('./lib/ipc/quorum');
 const { createMcpHub } = require('./lib/mcp/hub');
 const procService = createProcService({ cacheTtlMs: 200 });
 
@@ -422,6 +424,7 @@ const mcpHub = createMcpHub({
     gitWorkBase: require('./lib/ipc/git').gitWorkBase,
   },
   getProjects: () => (Array.isArray(readStoreKey('projects')) ? readStoreKey('projects') : []),
+  getQuorumService: () => (typeof quorumService !== 'undefined' ? quorumService : null),
   broadcast: (ch, payload) => { sendTo(mainWindow, ch, payload); },
   hasUi: () => !!(mainWindow && !mainWindow.isDestroyed()),
   log: (lvl, src, msg) => logger.log(lvl, src, msg),
@@ -483,7 +486,18 @@ errledger.watch();
 ipcMain.on('store:loadAll', (e, opts) => {
   e.returnValue = appStore.loadSnapshot(opts || {}); // synchronous: reads from main's RAM cache
 });
-ipcMain.on('store:set', (_e, { key, value }) => { if (rendererStoreKey(key)) writeStoreKey(key, value, true); });
+ipcMain.on('store:set', (_e, { key, value }) => {
+  if (rendererStoreKey(key)) writeStoreKey(key, value, true);
+  if (key === 'projects' && typeof quorumService?.scheduleProjectsSync === 'function') {
+    quorumService.scheduleProjectsSync(value);
+  }
+  if (key === 'categories' && typeof quorumService?.scheduleProjectsSync === 'function') {
+    quorumService.scheduleProjectsSync(null, 250, value);
+  }
+  if ((key === 'sectionOrder' || key === 'accordions' || key === 'favOrder') && typeof quorumService?.scheduleProjectsSync === 'function') {
+    quorumService.scheduleProjectsSync();
+  }
+});
 // settings пишут несколько окон, поэтому для него — патч по полям, а не объект целиком: иначе
 // побеждала последняя запись из устаревшей копии окна (renderer/settings-sync.js). Вливаем патч
 // в кэш/файл и рассылаем его остальным окнам — они применят его к своему объекту.
@@ -504,6 +518,15 @@ ipcMain.on('store:patch', (e, { key, set, unset } = {}) => { if (PATCH_KEYS.has(
 // Синхронный вариант — гарантирует запись на диск до выхода из рендерера (beforeunload).
 ipcMain.on('store:setSync', (e, { key, value } = {}) => {
   if (rendererStoreKey(key)) writeStoreKey(key, value, { fromWindow: true, sync: true });
+  if (key === 'projects' && typeof quorumService?.scheduleProjectsSync === 'function') {
+    quorumService.scheduleProjectsSync(value);
+  }
+  if (key === 'categories' && typeof quorumService?.scheduleProjectsSync === 'function') {
+    quorumService.scheduleProjectsSync(null, 250, value);
+  }
+  if ((key === 'sectionOrder' || key === 'accordions' || key === 'favOrder') && typeof quorumService?.scheduleProjectsSync === 'function') {
+    quorumService.scheduleProjectsSync();
+  }
   e.returnValue = true;
 });
 ipcMain.handle('store:notesGet', (_e, id) => appStore.notesGet(id));
@@ -839,6 +862,7 @@ function updHardExit() {
   try { const api = dbLazy.getApi(); if (api) api.closeAll(); } catch (_) {}
   try { const rApi = restLazy.getApi(); if (rApi) rApi.abortAll(); } catch (_) {}
   try { if (agentsApi) agentsApi.flush(); } catch (_) {}
+  try { quorumService.forceKillSync(); } catch (_) {}
   app.exit(0);
 }
 
@@ -854,7 +878,8 @@ ipcMain.handle('update:install', async (e) => {
   let go;
   try {
     const par = senderWin(e) || mainWindow;
-    go = (await confirmDiscardUnsaved(par)) && (await confirmStopActiveTerminals(par));
+    await quorumService.refreshHealthRuns?.().catch(() => {});
+    go = (await confirmDiscardUnsaved(par)) && (await confirmStopActiveTerminals(par)) && (await confirmStopActiveQuorum(par));
   } finally { updQuitCheck = false; }
   if (!go) return { ok: false, canceled: true };
   const inst = updInstallInfo();
@@ -864,6 +889,7 @@ ipcMain.handle('update:install', async (e) => {
     const r = await updater.installDeb(updStaged.file);
     if (!r.ok) { updSet({ phase: 'ready', error: r.canceled ? '' : r.error }); return r; }
     logger.log('info', 'update', 'пакет установлен, перезапуск');
+    await quorumService.stopGraceful?.(2500).catch(() => {});
     app.relaunch();
     updHardExit();
     return { ok: true };
@@ -883,6 +909,7 @@ ipcMain.handle('update:install', async (e) => {
   logger.log('info', 'update', `стейджер запущен, выходим для подмены ${inst.appDir}`);
   // Стейджер ждёт смерти этого процесса, поэтому выходим сразу и жёстко: обычный quit может
   // упереться в диалог «сохранить файл?» и оставить стейджер крутиться впустую.
+  await quorumService.stopGraceful?.(2500).catch(() => {});
   setTimeout(updHardExit, 300);
   return { ok: true };
 });
@@ -3138,9 +3165,8 @@ function readModuleWins() { const v = readStoreKey('moduleWins'); return (v && t
     if (st && typeof st === 'object') { const al = swap(st.autoLaunchMods); if (al) { st.autoLaunchMods = al; writeStoreKey('settings', st); } }
   } catch (e) { logger.log('warn', 'store', 'миграция sitemon → servers: ' + String((e && e.message) || e)); }
 })();
-// Идемпотентная очистка удалённых модулей ('company', 'quorum') из открытых окон, квикбара и автозапуска.
-// Данные пользователя в ~/.LiteEditorAI/quorum-data/ и ~/.LiteEditorAI/company/ на диске не трогаем.
-const REMOVED_MODULE_IDS = new Set(['company', 'quorum']);
+// Идемпотентная очистка удалённых модулей ('company') из открытых окон, квикбара и автозапуска.
+const REMOVED_MODULE_IDS = new Set(['company']);
 function sanitizeRemovedModules({ sync = false } = {}) {
   const writeOpts = sync ? { sync: true } : undefined;
   const drop = (arr) => (Array.isArray(arr) && arr.some((x) => REMOVED_MODULE_IDS.has(x)))
@@ -3158,11 +3184,10 @@ function sanitizeRemovedModules({ sync = false } = {}) {
   try {
     const mw = readModuleWins();
     const o = drop(mw.__open);
-    const hasLegacy = Object.prototype.hasOwnProperty.call(mw, 'company') || Object.prototype.hasOwnProperty.call(mw, 'quorum');
+    const hasLegacy = Object.prototype.hasOwnProperty.call(mw, 'company');
     if (o || hasLegacy) {
       if (o) mw.__open = o;
       delete mw.company;
-      delete mw.quorum;
       writeStoreKey('moduleWins', mw, writeOpts);
     }
     const qbRaw = readStoreKey('quickbar');
@@ -3171,11 +3196,9 @@ function sanitizeRemovedModules({ sync = false } = {}) {
     const st = readStoreKey('settings');
     if (st && typeof st === 'object') {
       const al = drop(st.autoLaunchMods);
-      const hasKeys = Object.prototype.hasOwnProperty.call(st, 'quorumFollowProject')
-        || Object.prototype.hasOwnProperty.call(st, 'quorumSourceDir');
+      const hasKeys = Object.prototype.hasOwnProperty.call(st, 'quorumSourceDir');
       if (al || hasKeys) {
         if (al) st.autoLaunchMods = al;
-        delete st.quorumFollowProject;
         delete st.quorumSourceDir;
         writeStoreKey('settings', st, writeOpts);
       }
@@ -3335,20 +3358,42 @@ function openModuleWindow(modId, arg) {
   const saved = readModuleWins()[modId] || {};
   const iconPng = path.join(__dirname, 'assets', 'icon.png');
   const opts = {
-    width: saved.width || 900, height: saved.height || 700,
-    minWidth: 420, minHeight: 320,
+    width: saved.width || (modId === 'quorum' ? 1280 : 900),
+    height: saved.height || (modId === 'quorum' ? 820 : 700),
+    minWidth: modId === 'quorum' ? 840 : 420,
+    minHeight: modId === 'quorum' ? 560 : 320,
     backgroundColor: '#00000000', frame: false, transparent: true,
     title: 'LiteEditorAI', show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      webviewTag: modId === 'quorum',
     },
   };
   if (Number.isInteger(saved.x) && Number.isInteger(saved.y)) { opts.x = saved.x; opts.y = saved.y; }
   if (fs.existsSync(iconPng)) opts.icon = iconPng;
   const win = new BrowserWindow(opts);
   hardenNavigation(win);
+  if (modId === 'quorum') {
+    win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      const st = quorumService.getStatus();
+      const allowedOrigin = st.port ? `http://${st.host}:${st.port}/` : '';
+      const src = params && params.src ? String(params.src) : '';
+      if (!allowedOrigin || !src.startsWith(allowedOrigin)) {
+        event.preventDefault();
+        return;
+      }
+      webPreferences.nodeIntegration = false;
+      webPreferences.nodeIntegrationInSubFrames = false;
+      webPreferences.contextIsolation = true;
+      webPreferences.sandbox = true;
+      webPreferences.webSecurity = true;
+      webPreferences.partition = 'persist:lite-quorum';
+      webPreferences.preload = st.preloadPath;
+      delete (/** @type {any} */ (webPreferences)).preloadURL;
+    });
+  }
   moduleWindows.set(modId, win);
   win.loadFile(path.join(__dirname, 'renderer', 'module.html'), { hash: modId }).catch((e) => logger.log('warn', 'window', `loadFile ${modId}: ` + String((e && e.message) || e))); // как у окна редактора
   if (saved.maximized) win.maximize();
@@ -3737,6 +3782,33 @@ async function confirmStopActiveTerminals(parent) {
   if (par && !par.isDestroyed()) { if (par.isMinimized()) par.restore(); par.show(); par.focus(); }
   return false;
 }
+async function confirmStopActiveQuorum(parent) {
+  const st = quorumService.getStatus();
+  if (!st.runsCount) return true;
+  const lines = (st.activeRuns || [])
+    .slice(0, 8)
+    .map((r) => `• ${r.projectName ? `${r.projectName} · ` : ''}${r.labTitle || r.stageLabel || r.mode || 'Задача'}`);
+  if ((st.activeRuns || []).length > 8) lines.push(`… (+${st.activeRuns.length - 8})`);
+  /** @type {Electron.MessageBoxOptions} */
+  const opts = {
+    type: 'warning',
+    title: 'LiteEditorAI',
+    message: i18n.t('В Quorum сейчас выполняются задачи ({0})', String(st.runsCount)),
+    detail: lines.join('\n') + '\n\n' + i18n.t('При выходе или обновлении редактора активные задачи Quorum будут остановлены.'),
+    buttons: [i18n.t('Остаться в редакторе'), i18n.t('Остановить задачи и закрыть')],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const par = parent && !parent.isDestroyed() ? parent : null;
+  const { response } = await (par ? dialog.showMessageBox(par, opts) : dialog.showMessageBox(opts));
+  if (response === 1) {
+    await quorumService.abortRun({ all: true }).catch(() => {});
+    return true;
+  }
+  if (par && !par.isDestroyed()) { if (par.isMinimized()) par.restore(); par.show(); par.focus(); }
+  return false;
+}
 // Выход через app.quit() (трей «Выход», Cmd+Q): после согласия выходим снова тем же путём, а не только
 // закрываем окно — на macOS приложение без окон иначе осталось бы жить.
 let quitViaApp = false;
@@ -3746,13 +3818,19 @@ function guardMainWindowClose(win) {
   win.on('close', (e) => {
     const hasModules = [...moduleWindows.values()].some((w) => w && !w.isDestroyed()) || !!liveFilesDockFrame();
     const needPtyCheck = ptys.size > 0 && (readSettingsCached() || {}).confirmQuitWithAgents !== false;
-    if (approved || (!hasModules && !needPtyCheck)) { closeAllModuleWindows(); return; }
+    const quorumStatus = quorumService.getStatus();
+    const needQuorumCheck = quorumService.hasActiveRuns() || Boolean(quorumStatus.running);
+    if (approved || (!hasModules && !needPtyCheck && !needQuorumCheck)) { closeAllModuleWindows(); return; }
     e.preventDefault();
     if (checking) return;
     checking = true;
     (async () => {
       if (hasModules && !(await confirmDiscardUnsaved(win))) return false;
       if (needPtyCheck && !(await confirmStopActiveTerminals(win))) return false;
+      if (needQuorumCheck) {
+        await quorumService.refreshHealthRuns().catch(() => {});
+        if (quorumService.hasActiveRuns() && !(await confirmStopActiveQuorum(win))) return false;
+      }
       return true;
     })().then((ok) => {
       checking = false;
@@ -3812,10 +3890,27 @@ function createTray() {
 // GPU/utility child processes dying (the other half of a "trap int3" crash).
 app.on('child-process-gone', (_e, d) =>
   logger.log(d && d.reason === 'clean-exit' ? 'info' : 'error', 'child-process-gone', JSON.stringify(d)));
-app.on('before-quit', () => { logger.log('info', 'app', 'before-quit'); });
+app.on('before-quit', () => {
+  logger.log('info', 'app', 'before-quit');
+});
+let quorumWillQuitStopping = false;
+let quorumWillQuitDone = false;
 // Уборка — на will-quit, а не на before-quit: выход может быть отменён (окно с несохранённым,
 // guardMainWindowClose).
-app.on('will-quit', () => {
+app.on('will-quit', (e) => {
+  const qSt = quorumService.getStatus();
+  if (!quorumWillQuitDone && !quorumWillQuitStopping && !quorumExitStopping && (qSt.running || qSt.starting || qSt.pid)) {
+    e.preventDefault();
+    quorumWillQuitStopping = true;
+    Promise.resolve(quorumService.stopGraceful(3500))
+      .catch(() => {})
+      .finally(() => {
+        quorumWillQuitDone = true;
+        quorumWillQuitStopping = false;
+        app.quit();
+      });
+    return;
+  }
   killReqMap(tpReqs); killReqMap(dbaiReqs); killReqMap(orReqs); killReqMap(ctxmineReqs);
   try { const api = dbLazy.getApi(); if (api) api.closeAll(); } catch (_) {}
   try { const rApi = restLazy.getApi(); if (rApi) rApi.abortAll(); } catch (_) {}
@@ -3824,6 +3919,7 @@ app.on('will-quit', () => {
   try { errledger.flush(); } catch (_) {}
   try { procService.shutdown(); } catch (_) {}
   try { mcpHub.shutdown(); } catch (_) {}
+  try { quorumService.forceKillSync(); } catch (_) {}
 });
 
 app.whenReady().then(() => {
@@ -3855,6 +3951,7 @@ app.whenReady().then(() => {
 });
 
 
+let quorumExitStopping = false;
 app.on('window-all-closed', () => {
   for (const p of ptys.values()) { try { p.kill(); } catch (_) {} }
   ptys.clear();
@@ -3875,6 +3972,18 @@ app.on('window-all-closed', () => {
   ctxOutWatchers.clear();
   try { pomodoroApi.stop(); } catch (_) {}
   try { voiceApi.stop(); } catch (_) {} // сайдкар озвучки (если загружался) не должен пережить редактор
+  const qSt = quorumService.getStatus();
+  if (!quorumExitStopping && (qSt.running || qSt.starting || qSt.pid)) {
+    quorumExitStopping = true;
+    Promise.resolve(quorumService.stopGraceful(3500))
+      .catch(() => {})
+      .finally(() => {
+        quorumExitStopping = false;
+        quorumWillQuitDone = true;
+        app.quit();
+      });
+    return;
+  }
   app.quit();
 });
 
@@ -3946,7 +4055,10 @@ ipcMain.on('module:ready', (e) => {
 });
 
 // ── Кросс-оконная шина: активный проект редактора → окна модулей ──────────────────────
-ipcMain.on('app:setActiveProject', (_e, info) => { activeProjectInfo = info || null; broadcastToModules('app:activeProject', activeProjectInfo); });
+ipcMain.on('app:setActiveProject', (_e, info) => {
+  activeProjectInfo = info || null;
+  broadcastToModules('app:activeProject', activeProjectInfo);
+});
 ipcMain.handle('app:getActiveProject', () => activeProjectInfo);
 ipcMain.on('app:settingsChanged', (_e, s) => broadcastToModules('app:settingsChanged', s || {}));
 ipcMain.on('app:notesChanged', (e, { id } = {}) => {
@@ -5355,4 +5467,100 @@ const voiceApi = registerVoiceIpc({
   senderWin: (e) => senderWin(e),
   getMainWindow: () => mainWindow,
   moduleRouter,
+});
+
+// ── Quorum: встроенный sidecar ИИ-команды (lib/quorum-service.js + lib/ipc/quorum.js) ─────
+const quorumService = createQuorumService({
+  app,
+  storeDir,
+  userShellEnv,
+  appVersion: app.getVersion(),
+  log: (lvl, srcName, msg) => logger.log(lvl, srcName, msg),
+  getSelfRepoDirOverride: () => String((readSettingsCached() || {}).quorumSelfRepoDir || '').trim(),
+  getEditorProjects: () => (Array.isArray(readStoreKey('projects')) ? readStoreKey('projects') : []),
+  getEditorCategories: () => (Array.isArray(readStoreKey('categories')) ? readStoreKey('categories') : []),
+  getEditorSectionOrder: () => (Array.isArray(readStoreKey('sectionOrder')) ? readStoreKey('sectionOrder') : []),
+  getEditorAccordions: () => (readStoreKey('accordions') && typeof readStoreKey('accordions') === 'object' ? readStoreKey('accordions') : {}),
+  getEditorFavOrder: () => (Array.isArray(readStoreKey('favOrder')) ? readStoreKey('favOrder') : []),
+  onProjectsSynced: (payload) => {
+    const qw = moduleWindows.get('quorum');
+    if (qw && !qw.isDestroyed()) {
+      sendTo(qw, 'quorum:projects-synced', payload);
+    }
+  },
+  onRunsChanged: (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      sendTo(mainWindow, 'quorum:runs-changed', payload);
+    }
+    const qw = moduleWindows.get('quorum');
+    if (qw && !qw.isDestroyed()) {
+      sendTo(qw, 'quorum:runs-changed', payload);
+    }
+  },
+  onRestarted: (statusPayload) => {
+    const qw = moduleWindows.get('quorum');
+    if (qw && !qw.isDestroyed()) {
+      sendTo(qw, 'quorum:restarted', statusPayload);
+    }
+  },
+});
+
+registerQuorumIpc({
+  ipcMain,
+  quorumService,
+  openExternalQuiet,
+  openFilesWindow: () => {
+    if (!filesWindow() && !isFilesDocked()) openModuleWindow('files');
+  },
+  routeOpenInViewer,
+  getMainWindow: () => mainWindow,
+  getQuorumWindow: () => moduleWindows.get('quorum') || null,
+  getActiveProject: () => activeProjectInfo,
+  getEditorProjects: () => (Array.isArray(readStoreKey('projects')) ? readStoreKey('projects') : []),
+  Notification,
+});
+
+const guardedQuorumSessions = new WeakSet();
+app.on('web-contents-created', (_ev, wc) => {
+  try {
+    if (!wc || typeof wc.getType !== 'function' || wc.getType() !== 'webview') return;
+    const quorumSes = session.fromPartition('persist:lite-quorum');
+    if (wc.session !== quorumSes) return;
+    if (!guardedQuorumSessions.has(quorumSes)) {
+      guardedQuorumSessions.add(quorumSes);
+      quorumSes.setPermissionRequestHandler((_pwc, permission, cb, details) => {
+        if (permission === 'openExternal') {
+          const url = String((details && 'externalURL' in details ? details.externalURL : '') || '');
+          cb(/^(https?|mailto):/i.test(url));
+          return;
+        }
+        cb(permission === 'clipboard-sanitized-write');
+      });
+    }
+    wc.on('will-navigate', (event, url) => {
+      const st = quorumService.getStatus();
+      const allowedPrefix = st.port ? `http://${st.host}:${st.port}/` : '';
+      const rawUrl = String(url || '');
+      if (allowedPrefix && rawUrl.startsWith(allowedPrefix)) {
+        try {
+          const parsed = new URL(rawUrl);
+          const p = parsed.pathname || '';
+          const blocked =
+            p === '/preview' ||
+            p.startsWith('/preview/') ||
+            p === '/api/files/raw' ||
+            p.startsWith('/api/files/raw/');
+          if (!blocked) return;
+        } catch (_) {}
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      if (/^https?:\/\//i.test(rawUrl)) openExternalQuiet(rawUrl);
+    });
+    wc.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(String(url || ''))) openExternalQuiet(url);
+      return { action: 'deny' };
+    });
+  } catch (_) {}
 });

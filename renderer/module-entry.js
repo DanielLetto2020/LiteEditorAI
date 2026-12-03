@@ -46,6 +46,7 @@ const initAgents = () => import('./modules/agents.js').then((m) => m.initAgents)
 const initCtx = () => import('./modules/contextgraph.js').then((m) => m.initCtx);
 const initScratch = () => import('./modules/scratch.js').then((m) => m.initScratch);
 const initFiles = () => import('./modules/files.js').then((m) => m.initFiles);
+const initQuorum = () => import('./modules/quorum.js').then((m) => m.initQuorum);
 
 const lite = window.lite;
 const $ = (s) => document.querySelector(s);
@@ -263,6 +264,11 @@ const MODULES = {
       try { lite.editorBus.viewerReady(); } catch (_) {} // флаш отложенных openInViewer из main
     },
   },
+  quorum: {
+    title: 'Quorum',
+    load: initQuorum,
+    project: false,
+  },
 };
 
 const modId = (location.hash || '').replace(/^#/, '') || 'tools';
@@ -314,6 +320,7 @@ function applyLiveSettings() {
   try { mod && mod.applyFontSize && mod.applyFontSize(); } catch (_) {}
   try { mod && mod.applyTimeline && mod.applyTimeline(); } catch (_) {}
   try { mod && mod.applyHotkeys && mod.applyHotkeys(); } catch (_) {}
+  try { mod && mod.applyTheme && mod.applyTheme(); } catch (_) {}
 }
 
 // Window-mode host: right-slot callbacks become no-ops; editor actions are forwarded.

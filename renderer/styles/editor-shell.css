@@ -547,6 +547,8 @@ body.resizing .files-dock-frame { pointer-events: none; }
 
 .qb-badge-pomo { background: var(--info); }
 .qb-badge-pomo.break { background: var(--green); }
+.qb-badge-quorum { background: var(--accent); }
+.qb-badge-quorum.wait { background: var(--warn); }
 
 /* ---- окно «Найти во всех проектах» (Ctrl+Shift+F, renderer/gsearch.js) ---- */
 .modal.gsx-modal { width: min(1500px, 96vw); max-width: 96vw; height: 88vh; max-height: 88vh; padding: 14px 16px; overflow: hidden; }

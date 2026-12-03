@@ -303,6 +303,22 @@ export interface LiteBridge {
     onUpdate(cb: (payload: Record<string, any>) => void): Unsubscribe;
     onQuickReply(cb: (payload: { sid?: string; text?: string; enter?: boolean }) => void): Unsubscribe;
   };
+
+  quorum: {
+    start(): Promise<Record<string, any>>;
+    stop(): Promise<{ ok: boolean; stopped?: boolean }>;
+    restart(): Promise<Record<string, any>>;
+    applySelfUpdate(payload?: Record<string, any>): Promise<Record<string, any>>;
+    status(): Promise<Record<string, any>>;
+    abort(opts?: Record<string, any>): Promise<Record<string, any>>;
+    switchProject(opts: { path?: string; repoPath?: string; name?: string; force?: boolean }): Promise<Record<string, any>>;
+    setMode(mode: 'projects' | 'self' | 'incubator'): Promise<{ ok: boolean; mode: string }>;
+    openFile(info: Record<string, any>): Promise<{ ok: boolean; error?: string }>;
+    reportRuns(report: { count: number; waitingApproval?: boolean; runs?: any[] }): void;
+    onRunsChanged(cb: (payload: { count?: number; waitingApproval?: boolean; runs?: any[] }) => void): Unsubscribe;
+    onRestarted(cb: (payload: Record<string, any>) => void): Unsubscribe;
+    onProjectsSynced(cb: (payload: Record<string, any>) => void): Unsubscribe;
+  };
 }
 
 declare global {

@@ -1,0 +1,157 @@
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Calm Dark ("Warm Graphite") - default theme */
+  --bg: #151618;
+  --canvas-bg: #121316;
+  --surface: #1d1f23;
+  --surface-subtle: #25272c;
+  --surface-muted: #2e3138;
+  --surface-code: #121316;
+
+  --border: rgba(232, 233, 236, 0.08);
+  --border-strong: rgba(232, 233, 236, 0.15);
+
+  --text: #e8e9ec;
+  --text-2: #b0b4be;
+  --muted: #8b909c;
+  --text-muted: #8b909c;
+
+  /* Single restrained primary accent (Cobalt Indigo) */
+  --accent: #4c6ef5;
+  --accent-hover: #5c7cfa;
+  --accent-soft: rgba(91, 124, 250, 0.16);
+  --accent-text: #9ab0ff;
+  --accent-contrast: #ffffff;
+
+  /* Semantic statuses (WCAG AA compliant) */
+  --st-success-fg: #6ee7b7;
+  --st-success-bg: rgba(34, 197, 94, 0.14);
+  --st-success-border: rgba(52, 211, 153, 0.3);
+  --st-success-solid: #157347;
+
+  --st-warning-fg: #fcd34d;
+  --st-warning-bg: rgba(245, 158, 11, 0.14);
+  --st-warning-border: rgba(251, 191, 36, 0.3);
+
+  --st-danger-fg: #fda4af;
+  --st-danger-bg: rgba(244, 63, 94, 0.14);
+  --st-danger-border: rgba(251, 113, 133, 0.32);
+  --st-danger-solid: #be123c;
+
+  --st-info-fg: #9ab0ff;
+  --st-info-bg: rgba(76, 110, 245, 0.15);
+  --st-info-border: rgba(92, 124, 250, 0.34);
+
+  /* Compatibility role tokens without neon clutter */
+  --purple: #9b8cf2;
+  --green: #45c48c;
+  --yellow: #eab308;
+  --red: #e56b7d;
+
+  /* Calm solid gradients compatibility */
+  --grad-primary: linear-gradient(135deg, #4c6ef5 0%, #3b5bdb 100%);
+  --grad-approve: linear-gradient(135deg, #1f7a4f 0%, #196842 100%);
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.3);
+  --shadow-float: 0 12px 32px -6px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.55);
+
+  /* Typography scale (min 12px) */
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-mono: 12.5px;
+
+  /* 4px/8px Spacing grid & 4 Radii */
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* Sticker tints (dark) */
+  --stk-idea-bg: rgba(234, 179, 8, 0.08);
+  --stk-todo-bg: rgba(56, 189, 248, 0.08);
+  --stk-done-bg: rgba(52, 211, 153, 0.08);
+  --stk-memory-bg: rgba(155, 140, 242, 0.09);
+  --stk-risk-bg: rgba(229, 107, 125, 0.08);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Warm Paper ("Alabaster / Craft / Apple HIG") */
+  --bg: #f7f6f3;
+  --canvas-bg: #f1f0eb;
+  --surface: #ffffff;
+  --surface-subtle: #f0efea;
+  --surface-muted: #e6e4dd;
+  --surface-code: #f4f3ef;
+
+  --border: rgba(28, 29, 32, 0.08);
+  --border-strong: rgba(28, 29, 32, 0.14);
+
+  --text: #1c1d20;
+  --text-2: #4b4f58;
+  --muted: #666b75;
+  --text-muted: #666b75;
+
+  --accent: #3652d9;
+  --accent-hover: #2b45c0;
+  --accent-soft: #eef2ff;
+  --accent-text: #2b45c0;
+  --accent-contrast: #ffffff;
+
+  --st-success-fg: #1b6b46;
+  --st-success-bg: #eaf7f0;
+  --st-success-border: rgba(27, 107, 70, 0.25);
+  --st-success-solid: #146c43;
+
+  --st-warning-fg: #8a5300;
+  --st-warning-bg: #fdf4e3;
+  --st-warning-border: rgba(138, 83, 0, 0.24);
+
+  --st-danger-fg: #b42336;
+  --st-danger-bg: #fcecee;
+  --st-danger-border: rgba(180, 35, 54, 0.26);
+  --st-danger-solid: #b42336;
+
+  --st-info-fg: #2b45c0;
+  --st-info-bg: #eef2ff;
+  --st-info-border: rgba(54, 82, 217, 0.26);
+
+  --purple: #5b45c4;
+  --green: #1b6b46;
+  --yellow: #9a5b04;
+  --red: #b42336;
+
+  --grad-primary: linear-gradient(135deg, #3652d9 0%, #2b45c0 100%);
+  --grad-approve: linear-gradient(135deg, #1f7a4f 0%, #196842 100%);
+
+  --shadow-xs: 0 1px 2px rgba(20, 20, 22, 0.04);
+  --shadow-sm: 0 2px 6px rgba(20, 20, 22, 0.05), 0 1px 2px rgba(20, 20, 22, 0.04);
+  --shadow-md: 0 6px 20px -4px rgba(20, 20, 22, 0.08);
+  --shadow-float: 0 12px 32px -8px rgba(20, 20, 22, 0.12), 0 0 0 1px var(--border);
+  --shadow-modal: 0 24px 60px -12px rgba(20, 20, 22, 0.18), 0 0 0 1px var(--border);
+
+  /* Soft paper pastel tints for Board stickers */
+  --stk-idea-bg: #fef9e7;
+  --stk-todo-bg: #eef6ff;
+  --stk-done-bg: #eefaf3;
+  --stk-memory-bg: #f4f1ff;
+  --stk-risk-bg: #fef1f2;
+}

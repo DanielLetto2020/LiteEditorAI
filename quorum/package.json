@@ -1,0 +1,11 @@
+{
+  "name": "liteeditor-quorum",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "verify": "node scripts/self-verify.mjs",
+    "mutation": "node scripts/mutation-test.mjs"
+  }
+}

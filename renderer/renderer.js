@@ -30,7 +30,7 @@ import { initMcp } from './modules/mcp.js';
 import { initPreview } from './modules/preview.js';
 // initFiles — вивер+дерево мигрированы в отдельное окно (renderer/module-entry.js).
 
-const APP_VERSION = 'alpha v1.1.252';
+const APP_VERSION = 'alpha v1.1.291';
 const GUTTER = 8; // зазор между карточками окна — он же разделитель, за который тянется ширина
 // Системный терминал («Система · ~») мигрирован в отдельное окно (renderer/modules/scratch.js):
 // его id `__scratch__::tN` маршрутизируются main'ом в окно-владельца, в ядре их больше не обрабатываем.
@@ -61,7 +61,7 @@ function persist(key, value) { STORE[key] = value; if (!storeFrozen) lite.store.
 function projId(p) { let h = 5381; for (let i = 0; i < p.length; i++) h = ((h << 5) + h + p.charCodeAt(i)) >>> 0; return 'p' + h.toString(36); }
 
 // ---------------------------------------------------------------- settings (tiny on purpose)
-const DEFAULT_SETTINGS = { notifications: true, sound: false, idleMs: 1200, fontSize: 13, workingDir: '', scanDirs: [], onboarded: false, shell: '', minimap: true, notesTab: 'project', frameOn: true, frameColor: 'green', framePulse: true, framePeriodS: 6, termTimeline: false, termPrefill: 'claude', dockFiles: false, confirmQuitWithAgents: true, hotkeys: {} };
+const DEFAULT_SETTINGS = { notifications: true, sound: false, idleMs: 1200, fontSize: 13, workingDir: '', scanDirs: [], onboarded: false, shell: '', minimap: true, notesTab: 'project', frameOn: true, frameColor: 'green', framePulse: true, framePeriodS: 6, termTimeline: false, termPrefill: 'claude', dockFiles: false, confirmQuitWithAgents: true, quorumSelfRepoDir: '', hotkeys: {} };
 function loadSettings() { return { ...DEFAULT_SETTINGS, ...(STORE.settings || {}) }; }
 let settings = loadSettings();
 // Пишем только изменённые поля, чужие изменения (окна модулей, смена языка) вливаются в settings —
@@ -1168,6 +1168,7 @@ function runGlobalHotkey(e) {
   if (matchesAction(e, settings, 'palette')) { e.preventDefault(); showPalette(); return true; }
   if (matchesAction(e, settings, 'globalSearch')) { e.preventDefault(); showGlobalSearch(); return true; }
   if (matchesAction(e, settings, 'openFiles')) { e.preventDefault(); openModule('files'); return true; }
+  if (matchesAction(e, settings, 'openQuorum')) { e.preventDefault(); openModule('quorum'); return true; }
   if (matchesAction(e, settings, 'toggleMcp')) { e.preventDefault(); Mcp.toggle(); return true; }
   if (matchesAction(e, settings, 'togglePreview')) { e.preventDefault(); Preview.toggle(); return true; }
   if (matchesAction(e, settings, 'openSettings')) { e.preventDefault(); if (!document.querySelector('.settings-modal')) showSettings(); return true; }
@@ -1309,7 +1310,7 @@ const panels = new Map(); // id -> { isOpen(), setOpen(open, opts) }
 // Правый слот редактора теперь держит только «Мои модули» (ext); всё остальное — отдельные окна.
 const PANEL_ORDER = [];
 // Модули, мигрированные в отдельные окна (открываются через lite.module.open, не как панель правого слота).
-const WINDOW_MODULES = new Set(['tools', 'iterflow', 'seo', 'audit', 'notes', 'db', 'rmq', 'kafka', 'chat', 'doc', 'docker', 'rh', 'ctx', 'scratch', 'files', 'pomodoro', 'monitor', 'keepass', 'storage', 'jira', 'voice', 'gitgraph', 'servers', 'rest', 'agents']);
+const WINDOW_MODULES = new Set(['tools', 'iterflow', 'seo', 'audit', 'notes', 'db', 'rmq', 'kafka', 'chat', 'doc', 'docker', 'rh', 'ctx', 'scratch', 'files', 'pomodoro', 'monitor', 'keepass', 'storage', 'jira', 'voice', 'gitgraph', 'servers', 'rest', 'agents', 'quorum']);
 function registerPanel(id, api) { panels.set(id, api); }
 function closeOtherPanels(selfId) {
   for (const id of PANEL_ORDER) {
@@ -1433,6 +1434,7 @@ const BUILTIN_MODS = [
   { id: 'scratch',  icon: 'terminal', title: 'Системный терминал', desc: 'шелл вне проектов' },
   { id: 'monitor',  icon: 'graph',    title: 'Монитор ресурсов',   desc: 'память/CPU редактора и агентов' },
   { id: 'agents',   icon: 'layers',   title: 'Центр агентов',      desc: 'все активные агенты · быстрые ответы · статистика дня' },
+  { id: 'quorum',   icon: 'quorum',   title: 'Quorum',             desc: 'ИИ-команда · Лаборатория R&D', project: false },
   { id: 'keepass',  icon: 'key',      title: 'Сейф паролей',       desc: 'KeePass .kdbx: пароли и токены' },
 ];
 
@@ -1469,6 +1471,7 @@ function renderQuickbar() {
     b.appendChild(icon(m.icon, 16));
     if (id === 'notes') b.appendChild(el('span', 'qb-badge')); // бейдж активных задач активного проекта
     if (id === 'pomodoro') b.appendChild(el('span', 'qb-badge qb-badge-pomo')); // бейдж остатка времени помодоро
+    if (id === 'quorum') b.appendChild(el('span', 'qb-badge qb-badge-quorum')); // бейдж активных запусков Quorum
     b.onclick = m.open;
     bar.appendChild(b);
     shown++;
@@ -1478,6 +1481,7 @@ function renderQuickbar() {
   if (wasHidden !== !shown) setTimeout(refitActiveTerminal, 60); // высота терминала изменилась
   updateNotesBadge();
   updatePomoUI(pomoLast); // перерисовали квикбар — восстановить бейдж остатка помодоро
+  updateQuorumBadge(quorumRunsLast);
   markOpenModules();      // восстановить подсветку открытых окон-модулей (идея 3)
 }
 // Подсветка кнопок квикбара тех модулей, чьи окна сейчас открыты (main шлёт module:openSet).
@@ -2669,6 +2673,9 @@ function showSettings(start = 'look') {
         toggle(settings.termTimeline === true, (v) => { settings.termTimeline = v; save(); applyTimeline(); })));
       body.appendChild(row('Предупреждать при выходе с активными терминалами', 'Спрашивать подтверждение при закрытии главного окна, если в терминалах работают агенты или выполняются команды.',
         toggle(settings.confirmQuitWithAgents !== false, (v) => { settings.confirmQuitWithAgents = v; save(); })));
+      const qRepo = el('input', 'set-txt mono'); qRepo.style.width = '280px'; qRepo.placeholder = '/path/to/LiteEditor/quorum'; qRepo.spellcheck = false; qRepo.value = settings.quorumSelfRepoDir || '';
+      qRepo.addEventListener('change', () => { settings.quorumSelfRepoDir = qRepo.value.trim(); save(); });
+      body.appendChild(row('Исходники Quorum для саморазвития', 'Необязательный путь к локальному git-клону папки quorum для packaged-сборок: снимает режим только-чтение (после изменения перезапустите модуль Quorum).', qRepo));
     },
     keys() {
       let filterQuery = '';
@@ -3254,6 +3261,17 @@ async function checkForUpdate({ manual = false } = {}) {
 // ── Помодоро: мини-таймер в титлбаре + бейдж квикбара + звон смены фазы ──────────────
 // Тик прилетает из main (lite.pomodoro.onTick) — движок таймера живёт там.
 let pomoLast = null;
+let quorumRunsLast = { count: 0, waitingApproval: false };
+function updateQuorumBadge(st) {
+  quorumRunsLast = st || { count: 0, waitingApproval: false };
+  const b = document.querySelector('#quickbar .qb-btn[data-mod="quorum"] .qb-badge-quorum');
+  if (!b) return;
+  const count = Number(quorumRunsLast.count || 0);
+  const wait = Boolean(quorumRunsLast.waitingApproval);
+  b.textContent = count > 99 ? '99+' : count > 0 ? String(count) : wait ? '!' : '';
+  b.classList.toggle('wait', wait && count === 0);
+  b.classList.toggle('show', count > 0 || wait);
+}
 function fmtRest(sec) {
   sec = Math.max(0, Math.round(sec || 0));
   const m = Math.floor(sec / 60), s = sec % 60;
@@ -3488,6 +3506,8 @@ function init() {
   }
   lite.pomodoro.onTick((s) => { try { updatePomoUI(s); } catch (_) {} });        // мини-таймер в титлбаре + бейдж квикбара
   lite.pomodoro.onChime(({ to }) => { try { pomoChime(to); } catch (_) {} });     // звон смены фазы
+  try { if (lite.quorum && lite.quorum.onRunsChanged) lite.quorum.onRunsChanged((s) => { try { updateQuorumBadge(s); } catch (_) {} }); } catch (_) {}
+  try { if (lite.quorum && lite.quorum.status) lite.quorum.status().then((s) => { if (s) updateQuorumBadge({ count: s.runsCount, waitingApproval: s.waitingApproval }); }).catch(() => {}); } catch (_) {}
   // Набор открытых окон-модулей → подсветка кнопок квикбара (идея 3).
   try { if (lite.module && lite.module.onOpenSet) lite.module.onOpenSet((ids) => { openModuleIds = new Set(ids || []); markOpenModules(); }); } catch (_) {}
   { const mini = $('#pomo-mini'); if (mini) mini.onclick = (e) => { e.stopPropagation(); showPomoMenu(mini); }; }

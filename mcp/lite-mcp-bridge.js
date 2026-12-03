@@ -35,7 +35,7 @@ const SERVER_INFO = { name: 'lite-editor-mcp', version: '1.0.0' };
 const INSTRUCTIONS = [
   'LiteEditor Zero-Trust MCP Hub.',
   'Вызовы ограничены ресурсами, привязанными к активному проекту.',
-  'Начните с инструментов обнаружения (db_list_connections, srv_list, rh_scan_services, ctr_detect).',
+  'Начните с инструментов обнаружения (db_list_connections, srv_list, rh_scan_services, ctr_detect, quorum_status).',
 ].join(' ');
 
 let client = null;
@@ -108,7 +108,9 @@ function connectHub() {
     }, 8000);
 
     s.on('connect', () => {
-      s.write(JSON.stringify({ type: 'auth', token, sessionId, agentKind }) + '\n');
+      let cwd = '';
+      try { cwd = process.cwd(); } catch (_) {}
+      s.write(JSON.stringify({ type: 'auth', token, sessionId, agentKind, cwd }) + '\n');
     });
 
     s.on('data', (chunk) => {
