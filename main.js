@@ -70,21 +70,12 @@ if (!app.requestSingleInstanceLock()) {
 // uploadToServer:false → minidumps stay local (userData/Crashpad), never sent.
 try { crashReporter.start({ uploadToServer: false }); } catch (_) {}
 
-// В установленном .deb пакет содержит root-owned SUID-хелпер chrome-sandbox (uid 0, mode 04755),
-// поэтому песочница Chromium работает штатно. В dev-запуске из npm и в portable tar.gz (распакованном
-// без root) SUID-бита нет, и на Ubuntu 24.04+ с ограничением userns старт упадёт без no-sandbox.
-function hasConfiguredSandboxHelper() {
-  if (!app.isPackaged) return false;
-  try {
-    const st = fs.statSync(path.join(path.dirname(process.execPath), 'chrome-sandbox'));
-    return st.uid === 0 && (st.mode & 0o4000) !== 0;
-  } catch (_) {
-    return false;
-  }
-}
-if (process.env.LITE_NO_SANDBOX === '1' || !hasConfiguredSandboxHelper()) {
-  app.commandLine.appendSwitch('no-sandbox');
-}
+// Песочница Chromium на Linux должна настраиваться ДО старта C++ Zygote:
+// - в .deb через AppArmor-профиль /etc/apparmor.d/liteeditor-ai + userns (chrome-sandbox 0755) или SUID 04755;
+// - в portable .tar.gz, npm start и ./lite-editor через CLI-флаг --no-sandbox;
+// - вручную через --no-sandbox или env ELECTRON_DISABLE_SANDBOX=1.
+// Вызов app.commandLine.appendSwitch('no-sandbox') из JS срабатывает уже ПОСЛЕ старта Zygote
+// и при запуске .deb с userns ломает /dev/shm IPC рендерера (ESRCH -> exitCode 132).
 // GPU accel powers the xterm WebGL renderer (smooth scroll) and is fine on real
 // desktops. It only breaks on VM/nested/VNC displays — there set LITE_NO_GPU=1 to
 // fall back to software rendering (xterm then uses the Canvas renderer).
@@ -677,7 +668,9 @@ function orHeaders(key) {
 function sendTo(target, channel, payload) {
   try {
     const wc = (target && target.webContents) ? target.webContents : target;
-    if (!wc || wc.isDestroyed()) return false;
+    if (!wc || wc.isDestroyed() || (typeof wc.isCrashed === 'function' && wc.isCrashed())) return false;
+    const mf = wc.mainFrame;
+    if (mf && typeof mf.isDestroyed === 'function' && mf.isDestroyed()) return false;
     wc.send(channel, payload);
     return true;
   } catch (_) { return false; }

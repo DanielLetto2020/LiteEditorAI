@@ -3,6 +3,16 @@
 Все заметные изменения LiteEditorAI. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 нумерация — [SemVer](https://semver.org/lang/ru/). Проект в стадии **alpha**.
 
+## [1.1.292] — 2026-12-03
+
+**Хотфикс запуска `.deb` на Linux Mint 22 / Ubuntu 24.04 (`exitCode: 132` / `/dev/shm` IPC) и защита отправки сообщений в закрытые/упавшие фреймы.**
+
+### 🐛 Исправлено
+
+- **Запуск установленного `.deb` на Linux Mint 22 и Ubuntu 24.04 (`main.js`):** убран постфактум-вызов `app.commandLine.appendSwitch('no-sandbox')` из `main.js` (функция `hasConfiguredSandboxHelper`), который проверял только SUID-бит `04755` и срабатывал уже *после* старта C++ Zygote Chromium. При правах `chrome-sandbox` `0755` + профиле AppArmor `/etc/apparmor.d/liteeditor-ai` (с `userns`) это приводило к рассинхрону песочницы и падению рендерера на `/dev/shm` (`Creating shared memory ... failed: No such process (3)` → `exitCode: 132`). Теперь песочница `.deb` работает штатно целиком, а в портативной `.tar.gz`, `npm start` и `./lite-editor` флаг `--no-sandbox` передаётся через CLI до старта Zygote.
+- **Защита `sendTo` в `main.js`:** добавлены проверки `wc.isCrashed()` и `wc.mainFrame.isDestroyed()`, чтобы исключить ошибки `Render frame was disposed before WebFrameMain could be accessed` при аварийной перезагрузке или закрытии окна.
+- **Тест и документация сборки:** добавлен регрессионный тест `test/sandbox-regression.test.js`, в `scripts/release.js` обновлена подсказка по переменным запуска (`ELECTRON_DISABLE_SANDBOX=1` / `--no-sandbox`).
+
 ## [1.1.291] — 2026-12-03
 
 **Крупный релиз: встроенная автономная AI R&D-лаборатория Quorum v3 (`Ctrl+Shift+Q`) без внешних зависимостей, 33 новых MCP-инструмента в Zero-Trust MCP Store (всего 10 паков), 4-полочная Память проекта, Доска v2, глобальный каталог отделов и 4 раунда усиления безопасности и надёжности.**
@@ -3406,6 +3416,7 @@ AGENTS.md как граф на канве), и **цветной пульт** —
 [1.0.97]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.0.97
 [1.0.96]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.0.96
 [1.1.123]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.123
+[1.1.292]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.292
 [1.1.291]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.291
 [1.1.252]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.252
 [1.1.251]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.251
