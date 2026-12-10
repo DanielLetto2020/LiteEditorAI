@@ -535,6 +535,106 @@ function createMockChild(pid = 4242) {
     ok(!/stopGraceful/.test(beforeQuitBlock[0].split("app.on('will-quit'")[0]), 'before-quit does not stop Quorum before guardMainWindowClose');
     ok(/will-quit[\s\S]*stopGraceful[\s\S]*forceKillSync/.test(mainSrc), 'will-quit runs stopGraceful and forceKillSync after window closure');
 
+    // Audit #14 (service): сохранение .last-port и передача QUORUM_PREFERRED_PORT при следующем старте (при QUORUM_PORT=0)
+    const prefStore = path.join(tmpRoot, 'pref-port-store');
+    const prefEnvs = [];
+    const prefSvc = createQuorumService({
+      app: { isPackaged: false },
+      storeDir: prefStore,
+      spawnFn: (_exec, _args, opts) => {
+        prefEnvs.push(opts.env);
+        const p = createMockChild(8100 + prefEnvs.length);
+        setTimeout(() => p.stdout.emit('data', '[quorum] READY_JSON {"port":59777,"host":"127.0.0.1"}\n'), 10);
+        return p;
+      },
+      fetchFn: async () => ({ ok: true, json: async () => ({ ok: true, activeRuns: [] }) }),
+    });
+    await prefSvc.start();
+    const portFile = path.join(prefStore, 'quorum-data', '.last-port');
+    ok(fs.existsSync(portFile), '.last-port persisted after healthy start');
+    eq(fs.readFileSync(portFile, 'utf8').trim(), '59777', '.last-port stores bound port');
+    await prefSvc.stopGraceful(500);
+    await prefSvc.start();
+    eq(prefEnvs[1].QUORUM_PORT, '0', 'QUORUM_PORT stays 0 on subsequent starts');
+    eq(prefEnvs[1].QUORUM_PREFERRED_PORT, '59777', 'QUORUM_PREFERRED_PORT forwards saved port');
+    await prefSvc.stopGraceful(500);
+
+    // Audit #15 (service): цепочка автоперезапуска не рвётся на таймауте health и уведомляет onStopped
+    const stoppedEvents = [];
+    const recoveredEvents = [];
+    let crashAttempt = 0;
+    let firstProc = null;
+    const retrySvc = createQuorumService({
+      app: { isPackaged: false },
+      storeDir: path.join(tmpRoot, 'retry-store'),
+      maxCrashRestarts: 2,
+      retryBaseDelayMs: 15,
+      bootTimeoutMs: 80,
+      healthTimeoutMs: 40,
+      onStopped: (ev) => stoppedEvents.push(ev),
+      onRestarted: (ev) => recoveredEvents.push(ev),
+      spawnFn: () => {
+        crashAttempt += 1;
+        const p = createMockChild(8200 + crashAttempt);
+        if (crashAttempt === 1) {
+          firstProc = p;
+          setTimeout(() => p.stdout.emit('data', '[quorum] READY_JSON {"port":59801,"host":"127.0.0.1"}\n'), 10);
+        } else if (crashAttempt === 2) {
+          // На втором старте шлём READY_JSON, но health-check будет падать -> healthTimeoutMs
+          setTimeout(() => p.stdout.emit('data', '[quorum] READY_JSON {"port":59802,"host":"127.0.0.1"}\n'), 10);
+        } else {
+          // На третьей попытке (2-й рестарт) health снова отвечает
+          setTimeout(() => p.stdout.emit('data', '[quorum] READY_JSON {"port":59803,"host":"127.0.0.1"}\n'), 10);
+        }
+        return p;
+      },
+      fetchFn: async (url) => {
+        if (url.includes(':59802/')) return { ok: false, json: async () => ({}) };
+        return { ok: true, json: async () => ({ ok: true, activeRuns: [] }) };
+      },
+    });
+    await retrySvc.start();
+    // Имитируем неожиданное падение первого процесса
+    firstProc.emit('exit', 1, null);
+    const deadline = Date.now() + 2500;
+    while (recoveredEvents.length === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    eq(crashAttempt, 3, 'retry chain continues past health-check timeout to attempt 3');
+    eq(recoveredEvents.length, 1, 'onRestarted fired once recovery succeeded');
+    ok(stoppedEvents.some((e) => e.retrying === true), 'onStopped notifies retrying=true during crash restart');
+    await retrySvc.stopGraceful(500);
+
+    // И при полном исчерпании попыток onStopped получает retrying=false
+    const exhaustedEvents = [];
+    let exProc = null;
+    const exSvc = createQuorumService({
+      app: { isPackaged: false },
+      storeDir: path.join(tmpRoot, 'exhaust-store'),
+      maxCrashRestarts: 1,
+      retryBaseDelayMs: 15,
+      bootTimeoutMs: 40,
+      healthTimeoutMs: 30,
+      onStopped: (ev) => exhaustedEvents.push(ev),
+      spawnFn: () => {
+        const p = createMockChild(8300);
+        if (!exProc) {
+          exProc = p;
+          setTimeout(() => p.stdout.emit('data', '[quorum] READY_JSON {"port":59810,"host":"127.0.0.1"}\n'), 10);
+        }
+        return p;
+      },
+      fetchFn: async () => ({ ok: true, json: async () => ({ ok: true, activeRuns: [] }) }),
+    });
+    await exSvc.start();
+    exProc.emit('exit', 1, null);
+    const exDeadline = Date.now() + 2000;
+    while (!exhaustedEvents.some((e) => e.retrying === false) && Date.now() < exDeadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    ok(exhaustedEvents.some((e) => e.retrying === false), 'onStopped notifies retrying=false after maxCrashRestarts');
+    await exSvc.stopGraceful(500);
+
     console.log(`✓ quorum-service: ${passed} проверок пройдено`);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

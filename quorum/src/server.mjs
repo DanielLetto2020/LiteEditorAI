@@ -1455,12 +1455,12 @@ export function startServer() {
   serverV4.keepAliveTimeout = 65000;
   let serverV6 = null;
 
-  serverV4.on('error', (err) => {
-    console.error(`[quorum] HTTP server error (${cfg.host}:${cfg.port}):`, err.message);
-    if (err.code === 'EADDRINUSE' || err.code === 'EACCES') process.exit(1);
-  });
+  const rawPref = Number(process.env.QUORUM_PREFERRED_PORT || 0);
+  const preferredPort =
+    cfg.port === 0 && Number.isInteger(rawPref) && rawPref >= 1024 && rawPref <= 65535 ? rawPref : 0;
+  let tryingPreferred = preferredPort > 0;
 
-  serverV4.listen(cfg.port, cfg.host, () => {
+  const onListening = () => {
     const addr = serverV4.address();
     const actualPort = typeof addr === 'object' && addr ? addr.port : cfg.port;
     app.setBoundPort(actualPort);
@@ -1480,7 +1480,22 @@ export function startServer() {
         console.log(`[quorum] IPv6 loopback ready on http://[::1]:${actualPort}`);
       });
     }
+  };
+
+  serverV4.once('listening', onListening);
+
+  serverV4.on('error', (err) => {
+    if (tryingPreferred && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
+      console.warn(`[quorum] Preferred port ${preferredPort} unavailable (${err.code}), falling back to ephemeral port`);
+      tryingPreferred = false;
+      serverV4.listen(0, cfg.host);
+      return;
+    }
+    console.error(`[quorum] HTTP server error (${cfg.host}:${cfg.port}):`, err.message);
+    if (err.code === 'EADDRINUSE' || err.code === 'EACCES') process.exit(1);
   });
+
+  serverV4.listen(tryingPreferred ? preferredPort : cfg.port, cfg.host);
 
   const disposePgHook = installSidecarShutdownHook({ activePgids: activeProcessGroups });
   const onUnhandledRejection = (reason) => {

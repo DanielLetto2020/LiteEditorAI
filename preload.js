@@ -863,6 +863,11 @@ if (canExposeLiteBridge()) contextBridge.exposeInMainWorld('lite', {
       ipcRenderer.on('quorum:restarted', h);
       return () => ipcRenderer.removeListener('quorum:restarted', h);
     },
+    onStopped: (cb) => {
+      const h = (_e, p) => cb(p || {});
+      ipcRenderer.on('quorum:stopped', h);
+      return () => ipcRenderer.removeListener('quorum:stopped', h);
+    },
     onProjectsSynced: (cb) => {
       const h = (_e, p) => cb(p || {});
       ipcRenderer.on('quorum:projects-synced', h);

@@ -157,7 +157,7 @@ export function initQuorum(host) {
     }
   }
 
-  function mountWebview(status) {
+  function mountWebview(status, { forceReload = false } = {}) {
     if (!webviewHost || !status?.authUrl) return;
     hideFallback();
     if (webview) {
@@ -165,10 +165,13 @@ export function initQuorum(host) {
         webviewReady = false;
         webviewCrashed = false;
         webview.setAttribute('src', status.authUrl);
-      } else if (webviewCrashed) {
+      } else if (webviewCrashed || forceReload) {
         webviewReady = false;
         webviewCrashed = false;
-        try { webview.reload(); } catch (_) {}
+        try {
+          if (typeof webview.loadURL === 'function') webview.loadURL(status.authUrl);
+          else webview.reload();
+        } catch (_) {}
       }
       return;
     }
@@ -312,7 +315,7 @@ export function initQuorum(host) {
       activeRunsCount = Number(res.runsCount || 0);
       waitingApproval = Boolean(res.waitingApproval);
       if (res.mode === 'self' || res.mode === 'incubator') appMode = res.mode;
-      mountWebview(res);
+      mountWebview(res, { forceReload: !webviewReady });
     } catch (err) {
       updateStatusChip(t('Ошибка'), 'err');
       showFallback(err?.message || String(err));
@@ -338,7 +341,7 @@ export function initQuorum(host) {
       }
       activeRunsCount = 0;
       waitingApproval = false;
-      mountWebview(res);
+      mountWebview(res, { forceReload: true });
       toast(t('Сервер Quorum перезапущен'));
     } catch (err) {
       updateStatusChip(t('Ошибка'), 'err');
@@ -367,7 +370,16 @@ export function initQuorum(host) {
       if (st?.running && st?.authUrl) {
         webviewReady = false;
         lastSentProjectPath = '';
-        mountWebview(st);
+        mountWebview(st, { forceReload: true });
+      }
+    });
+    lite.quorum?.onStopped?.((st) => {
+      webviewReady = false;
+      if (st?.retrying) {
+        updateStatusChip(t('Перезапуск…'));
+      } else {
+        updateStatusChip(t('Ошибка'), 'err');
+        showFallback(st?.reason || st?.error || st?.lastError || t('Сервер Quorum не запустился'));
       }
     });
     lite.quorum?.onProjectsSynced?.((payload) => {

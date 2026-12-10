@@ -2112,6 +2112,7 @@ export class LabEngine {
     this._inFlightResumeKeys = new Set();
     this._inFlightResumeSlots = new Set();
     this._crossoverInFlight = new Set();
+    this._boardActionLocks = new Map();
     this._devSoftCapMaxRuns = Math.max(2, Number(loadConfig()?.labDevSoftCapMax || 60));
   }
 
@@ -6383,7 +6384,7 @@ export class LabEngine {
       });
       recordResumeSession(this._leadResumeMap, rebranchKey, res, rebranchPrevRec, { usedConvId: rebranchConvId });
     } catch (err) {
-      if (err?.name === 'AbortError') throw err;
+      if (err?.name === 'AbortError' || isFatalAuthOrGeoError(err)) throw err;
       return 0;
     }
 
@@ -7632,37 +7633,63 @@ export class LabEngine {
       throw makeError(`Проект "${projectId || '<empty>'}" не найден`, 404);
     }
     const card = this.boardStore.getCard(proj, cardId);
-    const goal = String(overrides.goal || [card.title, card.body].filter(Boolean).join('\n\n')).trim();
-    const criteria = String(overrides.criteria ?? card.criteria ?? '').trim();
-    const departmentIds =
-      Array.isArray(overrides.departmentIds) && overrides.departmentIds.length
-        ? overrides.departmentIds
-        : Array.isArray(card.departmentIds) && card.departmentIds.length
-          ? card.departmentIds
-          : proj.defaultDepartmentId
-            ? [proj.defaultDepartmentId]
-            : [];
+    const lockKey = `launch:${proj.id}:${card.id}`;
+    if (this._boardActionLocks.has(lockKey)) {
+      return this._boardActionLocks.get(lockKey);
+    }
 
-    const session = await this.createLab({
-      title: String(overrides.title || card.title).slice(0, 90),
-      goal,
-      criteria,
-      contextMode:
-        overrides.contextMode ||
-        (proj.isIncubator ? 'incubator' : proj.isSelf ? 'self' : 'project'),
-      goalMode: overrides.goalMode || 'single',
-      projectId: proj.id,
-      departmentIds,
-      sourceCardId: card.id,
-      autoStart: Boolean(overrides.autoStart),
-    });
+    const op = (async () => {
+      const latestCard = this.boardStore.getCard(proj, card.id);
+      if (latestCard.column === 'in_progress' && latestCard.execution?.sessionId && !overrides.forceNew) {
+        try {
+          const existingSession = this.store.getLab(latestCard.execution.sessionId);
+          return { session: existingSession, card: latestCard, reused: true };
+        } catch {
+          // session no longer exists, fall through to create a new one
+        }
+      }
 
-    const updatedCard = this.boardStore.markCardLaunched(proj, card.id, {
-      sessionId: session.id,
-      branchName: session.branchName || '',
-    });
-    this._emit('board_updated', { projectId: proj.id, cards: this.boardStore.listCards(proj) });
-    return { session, card: updatedCard };
+      const goal = String(overrides.goal || [latestCard.title, latestCard.body].filter(Boolean).join('\n\n')).trim();
+      const criteria = String(overrides.criteria ?? latestCard.criteria ?? '').trim();
+      const departmentIds =
+        Array.isArray(overrides.departmentIds) && overrides.departmentIds.length
+          ? overrides.departmentIds
+          : Array.isArray(latestCard.departmentIds) && latestCard.departmentIds.length
+            ? latestCard.departmentIds
+            : proj.defaultDepartmentId
+              ? [proj.defaultDepartmentId]
+              : [];
+
+      const session = await this.createLab({
+        title: String(overrides.title || latestCard.title).slice(0, 90),
+        goal,
+        criteria,
+        contextMode:
+          overrides.contextMode ||
+          (proj.isIncubator ? 'incubator' : proj.isSelf ? 'self' : 'project'),
+        goalMode: overrides.goalMode || 'single',
+        projectId: proj.id,
+        departmentIds,
+        sourceCardId: latestCard.id,
+        autoStart: Boolean(overrides.autoStart),
+      });
+
+      const updatedCard = this.boardStore.markCardLaunched(proj, latestCard.id, {
+        sessionId: session.id,
+        branchName: session.branchName || '',
+      });
+      this._emit('board_updated', { projectId: proj.id, cards: this.boardStore.listCards(proj) });
+      return { session, card: updatedCard };
+    })();
+
+    this._boardActionLocks.set(lockKey, op);
+    try {
+      return await op;
+    } finally {
+      if (this._boardActionLocks.get(lockKey) === op) {
+        this._boardActionLocks.delete(lockKey);
+      }
+    }
   }
 
   async acceptBoardCard(projectId, cardId, { note = '' } = {}) {
@@ -7674,31 +7701,51 @@ export class LabEngine {
       throw makeError(`Проект "${projectId || '<empty>'}" не найден`, 404);
     }
     const card = this.boardStore.getCard(proj, cardId);
-    const commitHash = card.execution?.commitHash || '';
-
-    const updatedCard = this.boardStore.acceptCard(proj, card.id, { note, commitHash });
-    this._emit('board_updated', { projectId: proj.id, cards: this.boardStore.listCards(proj) });
-
-    if (this.knowledgeStore) {
-      try {
-        const knRes = await this.knowledgeStore.patch(
-          { id: proj.id, path: proj.repoPath, name: proj.name },
-          {
-            addBuildingBlocks: [
-              `Принята задача «${card.title}»${note ? `: ${String(note).slice(0, 140)}` : ''}`.slice(0, 260),
-            ],
-          },
-          { updatedBy: 'board:accept', source: { kind: 'board', cardId: card.id } }
-        );
-        if (knRes?.changed) {
-          this._emit('knowledge_updated', { projectId: proj.id, knowledge: knRes.knowledge });
-        }
-      } catch {
-        // non-fatal
-      }
+    const lockKey = `accept:${proj.id}:${card.id}`;
+    if (this._boardActionLocks.has(lockKey)) {
+      return this._boardActionLocks.get(lockKey);
     }
 
-    return { ok: true, card: updatedCard };
+    const op = (async () => {
+      const latestCard = this.boardStore.getCard(proj, card.id);
+      if (latestCard.column === 'done' && latestCard.execution?.status === 'accepted') {
+        return { ok: true, card: latestCard, alreadyAccepted: true };
+      }
+      const commitHash = latestCard.execution?.commitHash || '';
+
+      const updatedCard = this.boardStore.acceptCard(proj, latestCard.id, { note, commitHash });
+      this._emit('board_updated', { projectId: proj.id, cards: this.boardStore.listCards(proj) });
+
+      if (this.knowledgeStore) {
+        try {
+          const knRes = await this.knowledgeStore.patch(
+            { id: proj.id, path: proj.repoPath, name: proj.name },
+            {
+              addBuildingBlocks: [
+                `Принята задача «${latestCard.title}»${note ? `: ${String(note).slice(0, 140)}` : ''}`.slice(0, 260),
+              ],
+            },
+            { updatedBy: 'board:accept', source: { kind: 'board', cardId: latestCard.id } }
+          );
+          if (knRes?.changed) {
+            this._emit('knowledge_updated', { projectId: proj.id, knowledge: knRes.knowledge });
+          }
+        } catch {
+          // non-fatal
+        }
+      }
+
+      return { ok: true, card: updatedCard };
+    })();
+
+    this._boardActionLocks.set(lockKey, op);
+    try {
+      return await op;
+    } finally {
+      if (this._boardActionLocks.get(lockKey) === op) {
+        this._boardActionLocks.delete(lockKey);
+      }
+    }
   }
 
   async rejectBoardCard(projectId, cardId, { reason = '' } = {}) {

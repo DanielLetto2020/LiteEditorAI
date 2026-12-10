@@ -1375,16 +1375,20 @@ function dbaiTrack(sender, reqId, req) {
 }
 let agyModelsCache = null;
 let agyModelsCacheAt = 0;
+let agyModelsInFlight = null;
 ipcMain.handle('dbai:agyModels', async (_e, { force } = {}) => {
   const now = Date.now();
   if (!force && agyModelsCache && now - agyModelsCacheAt < 5 * 60 * 1000) {
     return { models: agyModelsCache };
   }
+  if (!force && agyModelsInFlight) {
+    return await agyModelsInFlight;
+  }
   const env = tpEnv();
   const cmd = resolveAgyBin({ env });
   let cwd = dbaiCwd();
   try { fs.mkdirSync(cwd, { recursive: true }); } catch (_) { cwd = os.tmpdir(); }
-  return await new Promise((resolve) => {
+  const job = new Promise((resolve) => {
     const child = execFile(cmd, ['models'], { cwd, env, timeout: 25000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
       const combined = `${stdout || ''}\n${stderr || ''}`;
       if (err) {
@@ -1410,6 +1414,12 @@ ipcMain.handle('dbai:agyModels', async (_e, { force } = {}) => {
     });
     try { child.stdin.end(); } catch (_) {}
   });
+  if (!force) agyModelsInFlight = job;
+  try {
+    return await job;
+  } finally {
+    if (agyModelsInFlight === job) agyModelsInFlight = null;
+  }
 });
 ipcMain.on('dbai:run', (e, { reqId, agent, prompt, model, effort } = {}) => {
   if (!reqId) return;
@@ -5494,6 +5504,12 @@ const quorumService = createQuorumService({
     const qw = moduleWindows.get('quorum');
     if (qw && !qw.isDestroyed()) {
       sendTo(qw, 'quorum:restarted', statusPayload);
+    }
+  },
+  onStopped: (statusPayload) => {
+    const qw = moduleWindows.get('quorum');
+    if (qw && !qw.isDestroyed()) {
+      sendTo(qw, 'quorum:stopped', statusPayload);
     }
   },
 });

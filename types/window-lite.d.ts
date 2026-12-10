@@ -317,6 +317,7 @@ export interface LiteBridge {
     reportRuns(report: { count: number; waitingApproval?: boolean; runs?: any[] }): void;
     onRunsChanged(cb: (payload: { count?: number; waitingApproval?: boolean; runs?: any[] }) => void): Unsubscribe;
     onRestarted(cb: (payload: Record<string, any>) => void): Unsubscribe;
+    onStopped(cb: (payload: Record<string, any>) => void): Unsubscribe;
     onProjectsSynced(cb: (payload: Record<string, any>) => void): Unsubscribe;
   };
 }

@@ -2144,12 +2144,29 @@ export function renderLabView(container, ctx) {
 
   const directiveForm = container.querySelector('#q-lab-directive-form');
   const directiveInput = container.querySelector('#q-lab-directive-input');
-  directiveForm?.addEventListener('submit', (e) => {
+  directiveForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (directiveForm.dataset?.submitting === '1') return;
     const txt = String(directiveInput?.value || '').trim();
     if (!txt) return;
-    directiveInput.value = '';
-    onAddDirective?.(lab.id, txt);
+    if (directiveForm.dataset) directiveForm.dataset.submitting = '1';
+    const submitBtn = directiveForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const ok = await onAddDirective?.(lab.id, txt);
+      if (ok !== false && ok !== null) {
+        if (directiveInput && String(directiveInput.value || '').trim() === txt) {
+          directiveInput.value = '';
+        }
+        const curInput = container.querySelector('#q-lab-directive-input');
+        if (curInput && String(curInput.value || '').trim() === txt) {
+          curInput.value = '';
+        }
+      }
+    } finally {
+      if (directiveForm.dataset) delete directiveForm.dataset.submitting;
+      if (submitBtn && submitBtn.isConnected !== false) submitBtn.disabled = false;
+    }
   });
   directiveInput?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {

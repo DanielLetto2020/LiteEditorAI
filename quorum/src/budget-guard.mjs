@@ -37,25 +37,26 @@ export function checkBudgetStatus({ usedTokens = 0, elapsedMs = 0, neonCalls = 0
 
   const reasons = [];
   const warnReasons = [];
+  const warnThreshold = (limit) => Math.max(1, Math.ceil(limit * 0.8));
 
   if (norm.maxTokens > 0) {
     if (used.tokens >= norm.maxTokens) {
       reasons.push(`токены ${used.tokens}/${norm.maxTokens}`);
-    } else if (used.tokens >= Math.floor(norm.maxTokens * 0.8)) {
+    } else if (used.tokens > 0 && used.tokens >= warnThreshold(norm.maxTokens)) {
       warnReasons.push(`токены ${used.tokens}/${norm.maxTokens} (${usagePct.tokens}%)`);
     }
   }
   if (norm.maxDurationMs > 0) {
     if (used.durationMs >= norm.maxDurationMs) {
       reasons.push(`время ${Math.round(used.durationMs / 1000)}с/${Math.round(norm.maxDurationMs / 1000)}с`);
-    } else if (used.durationMs >= Math.floor(norm.maxDurationMs * 0.8)) {
+    } else if (used.durationMs > 0 && used.durationMs >= warnThreshold(norm.maxDurationMs)) {
       warnReasons.push(`время ${usagePct.duration}% от лимита`);
     }
   }
   if (norm.maxNeonCalls > 0) {
     if (used.neonCalls >= norm.maxNeonCalls) {
       reasons.push(`вызовы Neon ${used.neonCalls}/${norm.maxNeonCalls}`);
-    } else if (used.neonCalls >= Math.floor(norm.maxNeonCalls * 0.8)) {
+    } else if (used.neonCalls > 0 && used.neonCalls >= warnThreshold(norm.maxNeonCalls)) {
       warnReasons.push(`вызовы Neon ${used.neonCalls}/${norm.maxNeonCalls} (${usagePct.neon}%)`);
     }
   }

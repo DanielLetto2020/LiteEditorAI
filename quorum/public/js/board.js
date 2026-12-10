@@ -7,18 +7,19 @@ const BOARD_COLUMNS_V2 = [
   { id: 'done', label: 'Готово', icon: '✅', emptyText: 'Принятые задачи' },
 ];
 
-function renderBoardCardHtml(card) {
+function renderBoardCardHtml(card, busyCardIds = null) {
   const exec = card.execution && typeof card.execution === 'object' ? card.execution : {};
   const runTypeBadge = '🧪 R&D';
   const priorityBadge = card.priority === 'high' ? '<span class="q-card-pri-high" title="Высокий приоритет">🔥</span>' : '';
   const sessionId = exec.sessionId || '';
+  const isBusy = Boolean(busyCardIds?.has?.(card.id));
 
   let footerActions = '';
   if (card.column === 'backlog') {
-    footerActions = `<button type="button" class="q-btn q-btn-xs q-btn-primary" data-card-launch="${esc(card.id)}" title="Создать и открыть сессию по этой задаче">▶ В работу</button>`;
+    footerActions = `<button type="button" class="q-btn q-btn-xs q-btn-primary" data-card-launch="${esc(card.id)}" title="Создать и открыть сессию по этой задаче"${isBusy ? ' disabled' : ''}>▶ В работу</button>`;
   } else if (card.column === 'review') {
     footerActions = `
-      <button type="button" class="q-btn q-btn-xs q-btn-approve" data-card-accept="${esc(card.id)}" title="Принять результат в Готово">✅ Принять</button>
+      <button type="button" class="q-btn q-btn-xs q-btn-approve" data-card-accept="${esc(card.id)}" title="Принять результат в Готово"${isBusy ? ' disabled' : ''}>✅ Принять</button>
       <button type="button" class="q-btn q-btn-xs q-btn-ghost" data-card-reject="${esc(card.id)}" title="Отклонить с записью причины в Память">✕ Отклонить</button>
     `;
   } else if (card.column === 'in_progress' && sessionId) {
@@ -59,10 +60,10 @@ function renderBoardCardHtml(card) {
   `;
 }
 
-function renderColumnHtml(col, items) {
+function renderColumnHtml(col, items, busyCardIds = null) {
   const sorted = [...items].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   const cardsHtml = sorted.length
-    ? sorted.map((c) => renderBoardCardHtml(c)).join('')
+    ? sorted.map((c) => renderBoardCardHtml(c, busyCardIds)).join('')
     : `<div class="q-col-empty">${esc(col.emptyText)}</div>`;
 
   return `
@@ -85,6 +86,7 @@ export function renderBoard(
     cards = null,
     filterText = '',
     showRejected = false,
+    busyCardIds = null,
     onFilterChange,
     onToggleRejected,
     onOpenModal,
@@ -105,7 +107,7 @@ export function renderBoard(
     : rawList;
 
   const mainColsHtml = BOARD_COLUMNS_V2.map((col) =>
-    renderColumnHtml(col, filtered.filter((c) => c.column === col.id))
+    renderColumnHtml(col, filtered.filter((c) => c.column === col.id), busyCardIds)
   ).join('');
 
   const rejectedCards = filtered.filter((c) => c.column === 'rejected');
@@ -117,7 +119,7 @@ export function renderBoard(
         </button>
         ${
           showRejected
-            ? `<div class="q-board-rejected-grid" data-col-drop="rejected">${rejectedCards.map(renderBoardCardHtml).join('')}</div>`
+            ? `<div class="q-board-rejected-grid" data-col-drop="rejected">${rejectedCards.map((c) => renderBoardCardHtml(c, busyCardIds)).join('')}</div>`
             : ''
         }
       </div>
@@ -203,13 +205,23 @@ export function renderBoard(
   container.querySelectorAll('[data-card-launch]').forEach((btn) => {
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      cb.onLaunchCard?.(btn.getAttribute('data-card-launch'));
+      if (btn.disabled) return;
+      const cardId = btn.getAttribute('data-card-launch');
+      btn.disabled = true;
+      Promise.resolve(cb.onLaunchCard?.(cardId)).finally(() => {
+        if (btn.isConnected && !busyCardIds?.has?.(cardId)) btn.disabled = false;
+      });
     });
   });
   container.querySelectorAll('[data-card-accept]').forEach((btn) => {
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      cb.onAcceptCard?.(btn.getAttribute('data-card-accept'));
+      if (btn.disabled) return;
+      const cardId = btn.getAttribute('data-card-accept');
+      btn.disabled = true;
+      Promise.resolve(cb.onAcceptCard?.(cardId)).finally(() => {
+        if (btn.isConnected && !busyCardIds?.has?.(cardId)) btn.disabled = false;
+      });
     });
   });
   container.querySelectorAll('[data-card-reject]').forEach((btn) => {

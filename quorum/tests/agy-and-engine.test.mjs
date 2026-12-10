@@ -386,7 +386,7 @@ setTimeout(() => {
         `#!/usr/bin/env node
 setTimeout(() => {
   console.log(JSON.stringify({ event: 'result', result: { conversation_id: 'conv-sz', status: 'SUCCESS', response: 'no-stall' } }));
-}, 260);
+}, 900);
 `,
         'utf8'
       );
@@ -395,7 +395,7 @@ setTimeout(() => {
         cfg: { agyBin: fakeStallZeroAgy, nodeBinDir: path.dirname(process.execPath) },
         args: [],
         runCwd: tmp,
-        timeoutMs: 320,
+        timeoutMs: 1150,
         stallTimeoutMs: 0,
         signal: null,
         onEvent: null,

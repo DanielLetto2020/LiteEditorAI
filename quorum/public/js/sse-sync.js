@@ -18,13 +18,45 @@ function mergeActiveRuns(prevRuns = [], d = {}) {
   return list;
 }
 
+function mergeSessionSummary(prev, incoming) {
+  if (!incoming) return null;
+  if (!prev || prev.id !== incoming.id) return incoming;
+  if (Array.isArray(incoming.nodes)) {
+    return !Array.isArray(incoming.feed) && Array.isArray(prev.feed)
+      ? { ...incoming, feed: prev.feed }
+      : incoming;
+  }
+  return {
+    ...prev,
+    ...incoming,
+    nodes: prev.nodes,
+    ...(Array.isArray(prev.feed) && !Array.isArray(incoming.feed) ? { feed: prev.feed } : {}),
+  };
+}
+
 function syncSessionsState(state, d = {}, ui = null) {
   const activeProj = (state.projects || []).find((p) => p?.id === state.activeProjectId) || { id: state.activeProjectId };
+  let activeSessionNeedsRefresh = false;
   if (Array.isArray(d?.labs)) {
     state.allSessions = d.labs;
     state.sessions = d.labs.filter((s) => matchesProjectSession(s, activeProj));
     if (state.activeSessionId) {
-      state.activeSession = d.labs.find((s) => s.id === state.activeSessionId) || null;
+      const prev = state.activeSession;
+      const match = d.labs.find((s) => s.id === state.activeSessionId) || null;
+      if (
+        match &&
+        prev &&
+        prev.id === match.id &&
+        Array.isArray(prev.nodes) &&
+        !Array.isArray(match.nodes) &&
+        prev.updatedAt &&
+        match.updatedAt &&
+        prev.updatedAt !== match.updatedAt &&
+        d?.lab?.id !== state.activeSessionId
+      ) {
+        activeSessionNeedsRefresh = true;
+      }
+      state.activeSession = mergeSessionSummary(prev, match);
     }
   }
   if (d?.deletedLabId) {
@@ -35,6 +67,7 @@ function syncSessionsState(state, d = {}, ui = null) {
     if (state.activeSessionId === d.deletedLabId) {
       state.activeSession = null;
       state.activeSessionId = '';
+      activeSessionNeedsRefresh = false;
     }
   }
   if (d?.lab?.id) {
@@ -50,9 +83,11 @@ function syncSessionsState(state, d = {}, ui = null) {
       state.sessions = (state.sessions || []).filter((s) => s.id !== d.lab.id);
     }
     if (d.lab.id === state.activeSessionId) {
-      state.activeSession = d.lab;
+      state.activeSession = mergeSessionSummary(state.activeSession, d.lab);
+      activeSessionNeedsRefresh = false;
     }
   }
+  return { activeSessionNeedsRefresh };
 }
 
 export function applySseEvent({ state, ui, callbacks = {}, labContainerEl = null }, type, d = {}) {
@@ -67,6 +102,7 @@ export function applySseEvent({ state, ui, callbacks = {}, labContainerEl = null
     renderCanvasTab,
     renderAllTeamContainers,
     refreshState,
+    loadSessionDetail,
     shellBridge,
     getShellBridge,
     updateLabLiveWidgets,
@@ -76,6 +112,8 @@ export function applySseEvent({ state, ui, callbacks = {}, labContainerEl = null
   if (type === 'ping') return;
 
   if (type === 'init') {
+    const isReconnect = Boolean(ui?.hasReceivedSseInit);
+    if (ui && typeof ui === 'object') ui.hasReceivedSseInit = true;
     if (Array.isArray(d?.projects)) {
       state.projects = d.projects;
       applyProjectLayoutState?.(d);
@@ -90,10 +128,17 @@ export function applySseEvent({ state, ui, callbacks = {}, labContainerEl = null
     if (d?.talent) state.talent = d.talent;
     if (Array.isArray(d?.activeRuns)) state.activeRuns = d.activeRuns;
     else if (d?.activeRun) state.activeRuns = d.activeRun.running ? [d.activeRun] : [];
-    if (Array.isArray(d?.labs)) syncSessionsState(state, { labs: d.labs });
+    const { activeSessionNeedsRefresh } = Array.isArray(d?.labs)
+      ? syncSessionsState(state, { labs: d.labs }, ui)
+      : { activeSessionNeedsRefresh: false };
     activeShellBridge?.postRunsChanged?.(state.activeRuns || []);
     renderActiveView?.();
     renderAllTeamContainers?.();
+    if (isReconnect) {
+      Promise.resolve(refreshState?.({ full: true })).then(() => renderAllTeamContainers?.());
+    } else if (activeSessionNeedsRefresh && state.activeSessionId) {
+      loadSessionDetail?.(state.activeSessionId);
+    }
     return;
   }
 
@@ -147,8 +192,11 @@ export function applySseEvent({ state, ui, callbacks = {}, labContainerEl = null
     type === 'lab_paused' ||
     type === 'lab_concluded'
   ) {
-    syncSessionsState(state, d, ui);
+    const { activeSessionNeedsRefresh } = syncSessionsState(state, d, ui);
     renderActiveView?.();
+    if (activeSessionNeedsRefresh && state.activeSessionId) {
+      loadSessionDetail?.(state.activeSessionId);
+    }
     return;
   }
 
