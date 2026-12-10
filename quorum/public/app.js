@@ -29,6 +29,7 @@ const ui = {
   editingModelEmpId: null, hireFormOpen: false, editingDnaId: null, summaryLabId: '', newProjectPromote: false,
   sse: null, lastSseEventAt: 0, toastTimer: null, projectSwitchSeq: 0, sessionsRefreshSeq: 0,
   sessionDetailSeq: 0, boardRefreshSeq: 0, memoryRefreshSeq: 0, lastRunsPopSig: '',
+  busyBoardCards: new Set(),
 };
 
 let fileExplorer = null;
@@ -312,7 +313,11 @@ function renderCanvasTab() {
     onPauseLab: (sid) => runAction(() => api.pauseSession(sid, 'soft'), 'Запрошена пауза после текущего шага'),
     onStopLab: (sid) => runAction(async () => { await api.stopSession(sid); await loadSessionDetail(sid); }),
     onConcludeLab: (sid) => runAction(async () => { const res = await api.concludeSession(sid); if (res?.session && state.activeSessionId === sid) { state.activeSession = res.session; renderCanvasTab(); } }, '✅ Сессия завершена'),
-    onAddDirective: (sid, text) => runAction(async () => { const res = await api.sendSessionDirective(sid, text); if (res?.session && state.activeSessionId === sid) { state.activeSession = res.session; renderCanvasTab(); } }),
+    onAddDirective: (sid, text) => runAction(async () => {
+      const res = await api.sendSessionDirective(sid, text);
+      if (res?.session && state.activeSessionId === sid) { state.activeSession = res.session; renderCanvasTab(); }
+      return res || true;
+    }),
     onSelectNode: (nid) => { state.selectedNodeId = nid; renderCanvasTab(); },
     onToggleCollapseNode: (nid) => {
       if (!sessId || !nid) return;
@@ -364,6 +369,7 @@ function renderBoardTab() {
     cards: state.boardCards,
     filterText: state.boardSearch,
     showRejected: state.showRejectedCards,
+    busyCardIds: ui.busyBoardCards,
     onFilterChange: (val) => { state.boardSearch = val; renderBoardTab(); },
     onToggleRejected: () => { state.showRejectedCards = !state.showRejectedCards; renderBoardTab(); },
     onOpenModal: (card, col) => openBoardCardModal(col || card?.column || 'backlog', card),
@@ -386,21 +392,31 @@ function renderBoardTab() {
         renderTabCounters();
       },
     }),
-    onLaunchCard: (cardId) => runAction(async () => {
-      const res = await api.launchBoardCard(pid, cardId, {});
-      if (state.activeProjectId !== pid) return;
-      await Promise.all([refreshSessionsList(pid), refreshBoard(pid)]);
-      if (state.activeProjectId !== pid) return;
-      if (res?.session?.id) { store.setActiveTab('sessions'); renderTabsVisibility(); await selectSession(res.session.id); }
-    }, '▶ Сессия создана по карточке Доски'),
+    onLaunchCard: (cardId) => {
+      if (ui.busyBoardCards.has(cardId)) return;
+      ui.busyBoardCards.add(cardId);
+      return runAction(async () => {
+        const res = await api.launchBoardCard(pid, cardId, {});
+        if (state.activeProjectId !== pid) return;
+        await Promise.all([refreshSessionsList(pid), refreshBoard(pid)]);
+        if (state.activeProjectId !== pid) return;
+        if (res?.session?.id) { store.setActiveTab('sessions'); renderTabsVisibility(); await selectSession(res.session.id); }
+      }, '▶ Сессия создана по карточке Доски').finally(() => {
+        ui.busyBoardCards.delete(cardId);
+      });
+    },
     onAcceptCard: (cardId) => {
-      void runAction(async () => {
+      if (ui.busyBoardCards.has(cardId)) return;
+      ui.busyBoardCards.add(cardId);
+      return runAction(async () => {
         const res = await api.acceptBoardCard(pid, cardId, {});
         if (state.activeProjectId !== pid) return;
         if (res?.cards) { state.boardCards = res.cards; renderBoardTab(); }
         else await refreshBoard(pid);
         renderTabCounters();
-      }, '✅ Принято в Готово');
+      }, '✅ Принято в Готово').finally(() => {
+        ui.busyBoardCards.delete(cardId);
+      });
     },
     onRejectCard: (cardId) => { $('#q-reject-card-id').value = cardId; $('#q-reject-reason').value = ''; setModalHidden('#q-reject-card-modal', false); },
     onOpenSession: async (sid) => { store.setActiveTab('sessions'); renderTabsVisibility(); await selectSession(sid); },
@@ -429,7 +445,11 @@ function renderMemoryTab() {
     onRescan: () => runAction(async () => applyMemory(await api.rescanMemory(pid), '🔄 Память проекта обновлена')),
     onSyncAgents: () => runAction(() => api.syncMemoryAgents(pid), '📄 AGENTS.md синхронизирован'),
     onPromoteFromSession: (sessionId) => runAction(async () => applyMemory(await api.promoteMemoryFromSession(pid, { sessionId }), '✨ Выводы перенесены в Память')),
-    onAddItem: (patchKey, value) => runAction(async () => applyMemory(await api.patchMemory(pid, { [patchKey]: [value] }))),
+    onAddItem: (patchKey, value) => runAction(async () => {
+      const res = await api.patchMemory(pid, { [patchKey]: [value] });
+      applyMemory(res);
+      return res || true;
+    }),
     onTogglePin: (idOrText, wasPinned) => runAction(async () => applyMemory(await api.patchMemory(pid, wasPinned ? { unpin: [idOrText] } : { pin: [idOrText] }))),
     onRemoveItem: (idOrText) => runAction(async () => applyMemory(await api.patchMemory(pid, { remove: [{ id: idOrText, text: idOrText }] }))),
   });
@@ -828,6 +848,7 @@ const connectSse = createSseSync({
   renderCanvasTab,
   renderAllTeamContainers,
   refreshState,
+  loadSessionDetail,
   getShellBridge: () => shellBridge,
   updateLabLiveWidgets,
 });

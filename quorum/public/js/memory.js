@@ -199,13 +199,33 @@ export function renderMemoryView(
         // ignore
       }
     }
-    form.addEventListener('submit', (ev) => {
+    form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      if (form.dataset?.submitting === '1') return;
       const input = form.querySelector('.q-mem-add-in');
       const val = input?.value?.trim() || '';
       if (!val) return;
-      container.__memCallbacks?.onAddItem?.(form.getAttribute('data-mem-add-form'), val);
-      input.value = '';
+      const shelfKey = form.getAttribute('data-mem-add-form');
+      if (form.dataset) form.dataset.submitting = '1';
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const ok = await container.__memCallbacks?.onAddItem?.(shelfKey, val);
+        if (ok !== false && ok !== null) {
+          if (input && String(input.value || '').trim() === val) {
+            input.value = '';
+          }
+          const liveInput = Array.from(container.querySelectorAll('[data-mem-add-form]') || [])
+            .find((f) => f.getAttribute('data-mem-add-form') === shelfKey)
+            ?.querySelector('.q-mem-add-in');
+          if (liveInput && String(liveInput.value || '').trim() === val) {
+            liveInput.value = '';
+          }
+        }
+      } finally {
+        if (form.dataset) delete form.dataset.submitting;
+        if (submitBtn && submitBtn.isConnected !== false) submitBtn.disabled = false;
+      }
     });
   });
   bodyEl.querySelectorAll('[data-mem-pin]').forEach((btn) => {

@@ -15,6 +15,11 @@ export const LAB_STATUSES = new Set(['idle', 'running', 'paused', 'concluded', '
 export const FATAL_AUTH_GEO_RE =
   /eligibility\s+check\s+failed|not\s+eligible|not\s+(?:currently\s+)?available\s+in\s+your\s+location|geo[- ]?block|region\s+not\s+supported|unauthorized|authentication\s+(?:failed|required)|invalid[_\s-]?grant|login\s+required|account\s+(?:suspended|disabled|banned)/i;
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function hasOwnRecord(map, key) {
+  return Boolean(map && key && !FORBIDDEN_RECORD_KEYS.has(key) && Object.prototype.hasOwnProperty.call(map, key));
+}
+
 const fileSaveChains = new Map();
 
 function enqueueFileSave(file, taskFn) {
@@ -167,8 +172,15 @@ export class LabStore {
           : null;
       if (rawMap) {
         let dirty = false;
-        for (const lab of Object.values(rawMap)) {
+        const cleanMap = {};
+        for (const [key, lab] of Object.entries(rawMap)) {
           if (!lab || typeof lab !== 'object') continue;
+          const labId = String(lab.id || key).trim();
+          if (!labId || FORBIDDEN_RECORD_KEYS.has(key) || FORBIDDEN_RECORD_KEYS.has(labId)) {
+            dirty = true;
+            continue;
+          }
+          cleanMap[labId] = lab;
           if (!SESSION_RUN_TYPES.has(lab.runType)) {
             lab.runType = 'research';
             dirty = true;
@@ -291,7 +303,7 @@ export class LabStore {
             );
           }
         }
-        const loaded = { version: 1, labs: rawMap };
+        const loaded = { version: 1, labs: cleanMap };
         if (dirty) {
           this.state = loaded;
           try {
@@ -517,7 +529,7 @@ export class LabStore {
 
   getLab(labId) {
     const id = String(labId || '').trim();
-    const lab = this.state.labs[id];
+    const lab = hasOwnRecord(this.state.labs, id) ? this.state.labs[id] : null;
     if (!lab) {
       throw makeError(`Лаборатория "${id}" не найдена`, 404);
     }

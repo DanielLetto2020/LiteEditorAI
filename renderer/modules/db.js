@@ -2613,6 +2613,75 @@ export function initDb(host) {
     load.onclick = async () => { const base = (urlIn.value.trim() || fallback).replace(/\/+$/, '') + '/v1'; status.textContent = 'проверка…'; const r = await lite.dbai.apiModels({ baseUrl: base }); if (r && r.models) { status.className = 'db-prov-status ok'; status.textContent = '✓ ' + r.models.length + ' моделей'; draw(r.models); } else { status.className = 'db-prov-status err'; status.textContent = (r && r.error) || 'нет связи'; draw(def.models); } };
     draw(def.models); return wrap;
   }
+  let agyLiveModels = null;     // null = ещё не загружался; массив = кэш живого списка `agy models`
+  let agyModelsPromise = null;
+  let agyModelsErr = '';
+  async function loadAgyLiveModels(force = false) {
+    if (!force && Array.isArray(agyLiveModels)) return { models: agyLiveModels, error: '' };
+    if (!force && agyModelsPromise) return agyModelsPromise;
+    const job = (async () => {
+      try {
+        const r = await lite.dbai.agyModels({ force });
+        if (r && Array.isArray(r.models)) {
+          agyLiveModels = r.models;
+          agyModelsErr = '';
+          return { models: r.models, error: '' };
+        }
+        agyModelsErr = (r && r.error) || 'ошибка';
+        return { models: null, error: agyModelsErr };
+      } catch (err) {
+        agyModelsErr = String((err && err.message) || err || 'ошибка');
+        return { models: null, error: agyModelsErr };
+      } finally {
+        if (agyModelsPromise === job) agyModelsPromise = null;
+      }
+    })();
+    if (!force) agyModelsPromise = job;
+    return job;
+  }
+  function populateAgyModelSelect(sel, d, pc) {
+    const curModel = parseAgentId(d.agent).model || '';
+    sel.innerHTML = '';
+    const addM = (val, label, parent, disabled = false) => {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = label;
+      if (disabled) o.disabled = true;
+      (parent || sel).appendChild(o);
+      return o;
+    };
+    addM('', t('По умолчанию (agy)'));
+    const pinned = (pc && pc.antigravity && Array.isArray(pc.antigravity.models)) ? pc.antigravity.models : [];
+    const live = Array.isArray(agyLiveModels) ? agyLiveModels : [];
+    const pinnedSet = new Set(pinned.map((m) => m.id));
+    const others = live.filter((m) => !pinnedSet.has(m.id));
+    if (pinned.length && others.length) {
+      const gPin = document.createElement('optgroup');
+      gPin.label = t('Избранные');
+      for (const m of pinned) addM(m.id, m.name || m.id, gPin);
+      sel.appendChild(gPin);
+      const gAll = document.createElement('optgroup');
+      gAll.label = t('Все модели');
+      for (const m of others) addM(m.id, m.name || m.id, gAll);
+      sel.appendChild(gAll);
+    } else {
+      const list = pinned.length ? pinned : live;
+      for (const m of list) addM(m.id, m.name || m.id);
+    }
+    if (curModel && !pinnedSet.has(curModel) && !live.some((m) => m.id === curModel)) {
+      addM(curModel, curModel);
+    }
+    if (!pinned.length && !live.length) {
+      if (agyModelsPromise) addM('__loading__', t('Загрузка моделей…'), null, true);
+      else if (agyModelsErr) addM('__err__', '⚠ ' + agyModelsErr, null, true);
+    }
+    const gRef = document.createElement('optgroup');
+    gRef.label = '—';
+    addM('__refresh__', t('↻ Обновить модели'), gRef);
+    sel.appendChild(gRef);
+    sel.value = curModel;
+    sel.title = curModel ? t('Модель Antigravity: {0}', curModel) : t('Модель Antigravity');
+  }
   function aiAgyPanel(cfg) {
     const wrap = el('div', 'db-prov-panel');
     wrap.appendChild(el('div', 'db-prov-hint', 'Используется локально установленный Antigravity CLI (agy) по вашей подписке — API-ключ не требуется. Авторизация выполняется командой «agy» в терминале.'));
@@ -2622,7 +2691,7 @@ export function initDb(host) {
     const status = el('span', 'db-prov-status');
     bar.append(load, search, status); wrap.appendChild(bar);
     const list = el('div', 'db-prov-list'); wrap.appendChild(list);
-    let all = cfg.antigravity.models.slice();
+    let all = Array.isArray(agyLiveModels) && agyLiveModels.length ? agyLiveModels.slice() : cfg.antigravity.models.slice();
     const draw = () => {
       const q = search.value.trim().toLowerCase();
       list.innerHTML = '';
@@ -2631,12 +2700,13 @@ export function initDb(host) {
       for (const m of shown) list.appendChild(aiModelRow(m, cfg.antigravity.models, cfg, m.id));
     };
     search.oninput = draw;
-    load.onclick = async () => {
+    const runLoad = async (force) => {
       load.disabled = true;
       status.className = 'db-prov-status';
       status.textContent = 'загрузка…';
       try {
-        const r = await lite.dbai.agyModels({ force: true });
+        const r = await loadAgyLiveModels(force);
+        if (!wrap.isConnected) return;
         if (r && r.models) {
           all = r.models;
           status.className = 'db-prov-status ok';
@@ -2646,20 +2716,20 @@ export function initDb(host) {
           status.className = 'db-prov-status err';
           status.textContent = (r && r.error) || 'ошибка';
         }
-      } catch (err) {
-        status.className = 'db-prov-status err';
-        status.textContent = String((err && err.message) || err || 'ошибка');
       } finally {
-        load.disabled = false;
+        if (wrap.isConnected) load.disabled = false;
       }
     };
-    draw(); return wrap;
+    load.onclick = () => runLoad(true);
+    draw();
+    if (agyLiveModels === null) runLoad(false);
+    return wrap;
   }
-  function openProvidersModal(host) {
+  function openProvidersModal(host, initialTab) {
     const cfg = aiProviders();
     const { m, close } = makeModal('<h2>Модели и провайдеры</h2>', () => renderAiChat(host));
     m.classList.add('db-modal', 'db-prov-modal');
-    m.appendChild(el('div', 'db-prov-sub', 'Глобальные настройки — общие для всех баз. Отмеченные модели появятся в выпадашке выбора агента (Antigravity с префиксом «AGY», OpenRouter с «OR»).'));
+    m.appendChild(el('div', 'db-prov-sub', 'Глобальные настройки — общие для всех баз. Отмеченные модели появятся в выпадашке выбора агента (OpenRouter с «OR», Antigravity — в избранных).'));
     const tabsEl = el('div', 'db-prov-tabs'); const bodyEl = el('div', 'db-prov-bodywrap');
     const panels = {
       openrouter: () => aiOrPanel(cfg),
@@ -2667,7 +2737,8 @@ export function initDb(host) {
       lmstudio: () => aiLocalPanel('lmstudio', cfg),
       antigravity: () => aiAgyPanel(cfg),
     };
-    let active = 'openrouter';
+    const curKind = parseAgentId(aiData().agent).kind;
+    let active = (initialTab && panels[initialTab]) ? initialTab : (curKind === 'agy' ? 'antigravity' : 'openrouter');
     const paint = () => { bodyEl.innerHTML = ''; bodyEl.appendChild(panels[active]()); [...tabsEl.children].forEach((b) => b.classList.toggle('on', b.dataset.k === active)); };
     for (const [k, lbl] of [['openrouter', 'OpenRouter'], ['ollama', 'Ollama'], ['lmstudio', 'LM Studio'], ['antigravity', 'Antigravity']]) { const b = el('button', 'db-prov-tab', lbl); b.dataset.k = k; b.onclick = () => { active = k; paint(); }; tabsEl.appendChild(b); }
     m.append(tabsEl, bodyEl);
@@ -2955,23 +3026,68 @@ blockquote{border-left:3px solid #c9ced4;margin:0;padding:.2rem 0 .2rem .8rem;co
     tblBtn.onclick = () => openPinTablesModal(host);
     head.append(autoBtn, tblBtn, extraBtn, noteBtn, expBtn);
     const agentSel = el('select', 'db-ai-agent'); agentSel.title = 'Агент / модель';
-    const addOpt = (val, label, parent) => { const o = document.createElement('option'); o.value = val; o.textContent = label; if (val === d.agent) o.selected = true; (parent || agentSel).appendChild(o); };
-    addOpt('claude', 'Claude'); addOpt('codex', 'Codex'); addOpt('agy', 'Antigravity');
+    const curAg = parseAgentId(d.agent);
+    const isAgySelected = curAg.kind === 'agy';
+    const addOpt = (val, label, parent, selMatch) => {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = label;
+      if (selMatch !== undefined ? selMatch : val === d.agent) o.selected = true;
+      (parent || agentSel).appendChild(o);
+    };
+    addOpt('claude', 'Claude'); addOpt('codex', 'Codex'); addOpt('agy', 'Antigravity', null, isAgySelected);
     const pc = aiProviders();
     const grp = (label, models, prefix, kind) => { if (!models.length) return; const g = document.createElement('optgroup'); g.label = label; for (const mm of models) addOpt(kind + '::' + mm.id, prefix + ' ' + (mm.name || mm.id), g); agentSel.appendChild(g); };
-    grp('Antigravity', pc.antigravity.models, 'AGY', 'agy');
     grp('OpenRouter', pc.openrouter.models, 'OR', 'or');
     grp('Ollama', pc.ollama.models, 'Ollama', 'ollama');
     grp('LM Studio', pc.lmstudio.models, 'LMStudio', 'lmstudio');
     const og = document.createElement('optgroup'); og.label = '—'; addOpt('__settings__', '⚙ Настроить модели…', og); agentSel.appendChild(og);
-    if (agentSel.value && agentSel.value !== '__settings__' && agentSel.value !== d.agent) d.agent = agentSel.value;
+    if (!isAgySelected && agentSel.value && agentSel.value !== '__settings__' && agentSel.value !== d.agent) d.agent = agentSel.value;
     agentSel.onchange = () => {
-      if (agentSel.value === '__settings__') { agentSel.value = d.agent; openProvidersModal(host); return; }
-      d.agent = agentSel.value; dbUi.aiAgent = agentSel.value; saveDbUi();
-      if (dbActiveConn && dbActiveConn.noCloud && agentIsCloud(agentSel.value)) toast('Внешняя модель: агент получит только структуру базы, без строк данных');
+      if (agentSel.value === '__settings__') {
+        agentSel.value = isAgySelected ? 'agy' : d.agent;
+        openProvidersModal(host, isAgySelected ? 'antigravity' : undefined);
+        return;
+      }
+      if (agentSel.value === 'agy') {
+        const savedModel = typeof dbUi.aiAgyModel === 'string' ? dbUi.aiAgyModel : '';
+        d.agent = savedModel ? ('agy::' + savedModel) : 'agy';
+      } else {
+        d.agent = agentSel.value;
+      }
+      dbUi.aiAgent = d.agent; saveDbUi();
+      if (dbActiveConn && dbActiveConn.noCloud && agentIsCloud(d.agent)) toast('Внешняя модель: агент получит только структуру базы, без строк данных');
       renderAiChat(host);
     };
     head.append(agentSel);
+    if (isAgySelected) {
+      const agyModelSel = el('select', 'db-ai-agent db-ai-agymodel');
+      populateAgyModelSelect(agyModelSel, d, pc);
+      agyModelSel.onchange = async () => {
+        if (agyModelSel.value === '__refresh__') {
+          agyModelSel.value = parseAgentId(d.agent).model || '';
+          agyModelSel.disabled = true;
+          const r = await loadAgyLiveModels(true);
+          if (!agyModelSel.isConnected) return;
+          agyModelSel.disabled = false;
+          populateAgyModelSelect(agyModelSel, d, aiProviders());
+          if (r && r.error) toast(r.error, { kind: 'err' });
+          return;
+        }
+        const m = agyModelSel.value;
+        d.agent = m ? ('agy::' + m) : 'agy';
+        dbUi.aiAgent = d.agent;
+        dbUi.aiAgyModel = m || '';
+        saveDbUi();
+        agyModelSel.title = m ? t('Модель Antigravity: {0}', m) : t('Модель Antigravity');
+      };
+      head.append(agyModelSel);
+      if (agyLiveModels === null) {
+        loadAgyLiveModels(false).then(() => {
+          if (agyModelSel.isConnected) populateAgyModelSelect(agyModelSel, d, aiProviders());
+        });
+      }
+    }
     const log = el('div', 'db-ai-log');
     if (!st.messages.length) {
       const w = el('div', 'db-ai-welcome');

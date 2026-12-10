@@ -10,6 +10,11 @@ import {
 } from './errors.mjs';
 import { atomicWriteJsonSync, backupCorruptJsonSync } from './fs-utils.mjs';
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+function hasOwnRecord(map, key) {
+  return Boolean(map && key && !FORBIDDEN_RECORD_KEYS.has(key) && Object.prototype.hasOwnProperty.call(map, key));
+}
+
 function safeRealPath(targetPath) {
   const resolved = path.resolve(String(targetPath || ''));
   try {
@@ -141,6 +146,7 @@ export class ProjectStore {
         for (const [id, raw] of Object.entries(parsed.projects)) {
           if (!raw || typeof raw !== 'object') continue;
           const projId = String(raw.id || id);
+          if (!projId || FORBIDDEN_RECORD_KEYS.has(id) || FORBIDDEN_RECORD_KEYS.has(projId)) continue;
           const name = String(raw.name || path.basename(raw.repoPath || '') || projId || 'project').trim();
           const rawCat = raw.cat !== undefined ? raw.cat : raw.category;
           const cleanCat = rawCat !== undefined && rawCat !== null && String(rawCat).trim() ? String(rawCat).trim() : null;
@@ -172,7 +178,7 @@ export class ProjectStore {
         }
         this.state = {
           version: 3,
-          activeProjectId: parsed.activeProjectId && projects[parsed.activeProjectId] ? parsed.activeProjectId : null,
+          activeProjectId: hasOwnRecord(projects, parsed.activeProjectId) ? parsed.activeProjectId : null,
           workspaceRoots: Array.isArray(parsed.workspaceRoots) ? [...parsed.workspaceRoots] : [],
           projectGroups: this._normalizeGroupsList(parsed.projectGroups),
           sectionOrder: this._normalizeGroupsList(parsed.sectionOrder),
@@ -222,13 +228,13 @@ export class ProjectStore {
 
   getProject(projectId) {
     const id = String(projectId || this.state.activeProjectId || '').trim();
-    const proj = this.state.projects[id];
+    const proj = hasOwnRecord(this.state.projects, id) ? this.state.projects[id] : null;
     if (!proj) throw makeError(`Проект "${id || '<empty>'}" не найден`, 404);
     return proj;
   }
 
   getActiveProject() {
-    if (this.state.activeProjectId && this.state.projects[this.state.activeProjectId]) {
+    if (hasOwnRecord(this.state.projects, this.state.activeProjectId)) {
       return this.state.projects[this.state.activeProjectId];
     }
     const all = this.listProjects();
@@ -317,11 +323,11 @@ export class ProjectStore {
       name || (incFlag ? 'Инкубатор идей' : selfFlag ? 'Quorum (Саморазвитие)' : path.basename(resolvedRepo))
     ).trim();
     let id = incFlag ? INCUBATOR_PROJECT_ID : selfFlag ? 'quorum-self' : makeProjectSlug(resolvedRepo);
-    if (!incFlag && !selfFlag && this.state.projects[id]) {
+    if (FORBIDDEN_RECORD_KEYS.has(id) || (!incFlag && !selfFlag && hasOwnRecord(this.state.projects, id))) {
       const suffix = crypto.createHash('sha1').update(`${resolvedRepo}:${liteEditorId || ''}`).digest('hex').slice(0, 6);
       id = `${id}-${suffix}`;
       let n = 2;
-      while (this.state.projects[id]) {
+      while (FORBIDDEN_RECORD_KEYS.has(id) || hasOwnRecord(this.state.projects, id)) {
         id = `${makeProjectSlug(resolvedRepo)}-${suffix}-${n++}`;
       }
     }
@@ -476,7 +482,7 @@ export class ProjectStore {
     }
 
     // Принципиально сохраняем прежний activeProjectId, если он ещё существует
-    if (prevActiveId && this.state.projects[prevActiveId]) {
+    if (hasOwnRecord(this.state.projects, prevActiveId)) {
       this.state.activeProjectId = prevActiveId;
     }
     this._save();

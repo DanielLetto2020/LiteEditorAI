@@ -3,6 +3,30 @@
 Все заметные изменения LiteEditorAI. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 нумерация — [SemVer](https://semver.org/lang/ru/). Проект в стадии **alpha**.
 
+## [1.1.293] — 2026-12-11
+
+**Раунд 5 фиксов надёжности и UX модуля Quorum v3 (SSE-синхронизация, идемпотентность Доски, стабильный порт sidecar, цепочка автоперезапуска, защита сторов) и выбор живой модели Antigravity в ИИ-панели модуля «Базы данных».**
+
+### ✨ Добавлено
+
+- **Выбор модели Antigravity в модуле «Базы данных» (`renderer/modules/db.js`, `main.js`, `renderer/styles/modules-devops.css`):** в шапке ИИ-чата БД при выборе агента `Antigravity` появляется отдельный селектор живых моделей (`agy models`) с кэшированием, дедупликацией одновременных запросов `dbai:agyModels` в `main.js` и пунктом `↻ Обновить модели`; добавлены переводы всех новых строк в `locales/{ru,en,zh}.json` (`5899/5899`, 100%).
+
+### 🐛 Исправлено
+
+- **Канвас и чат Quorum при фоновой работе (`quorum/public/js/sse-sync.js`, `quorum/public/app.js`):** сводки `d.labs` из событий `init` и `lab_updated` от других сессий больше не затирают `nodes` и `feed` открытой сессии (`mergeSessionSummary`); при изменении `updatedAt` активной сессии автоматически догружаются её полные детали.
+- **Полная синхронизация после переподключения SSE (`quorum/public/js/sse-sync.js`):** повторный `init` после обрыва связи автоматически запускает `refreshState({ full: true })`, актуализируя Доску, Память и открытую сессию без ручной перезагрузки.
+- **Защита от двойного клика на Доске (`quorum/src/lab-engine.mjs`, `quorum/public/js/board.js`, `quorum/public/app.js`):** добавлены блокировки `_boardActionLocks`, идемпотентность `launchSessionFromBoardCard` (`reused: true`) и `acceptBoardCard` (`alreadyAccepted: true`), а также блокировка кнопок `▶ В работу` и `✅ Принять` в UI на время запроса.
+- **Сохранение ввода директивы и записей Памяти при ошибке (`quorum/public/js/lab.js`, `quorum/public/js/memory.js`, `quorum/public/app.js`):** поля очищаются только после успешного ответа сервера, при ошибке текст сохраняется для повторной отправки.
+- **Стабильный порт sidecar Quorum (`lib/quorum-service.js`, `quorum/src/server.mjs`, `renderer/modules/quorum.js`):** последний рабочий порт сохраняется в `quorum-data/.last-port` и передаётся через `QUORUM_PREFERRED_PORT` (с откатом на эфемерный порт `0` при `EADDRINUSE`/`EACCES`), благодаря чему сохраняется `localStorage` (тема, ширины панелей, вкладка) между перезапусками; добавлен `forceReload` webview при перезапуске на том же порте.
+- **Надёжная цепочка автоперезапуска и уведомление об остановке sidecar (`lib/quorum-service.js`, `main.js`, `preload.js`, `renderer/modules/quorum.js`):** `scheduleCrashRestart` продолжает попытки перезапуска даже после таймаута запуска/health-чека; событие `quorum:stopped` отображает статус перезапуска или экран ошибки с кнопкой «Повторить запуск» при исчерпании попыток.
+- **Чистая пауза при сбое доступа/VPN в Auto-Rebranch (`quorum/src/lab-engine.mjs`):** `_runAutoRebranch` пробрасывает `isFatalAuthOrGeoError` в `_runLoop` вместо ложного завершения с причиной «очередь гипотез исчерпана».
+- **Порог предупреждения бюджета (`quorum/src/budget-guard.mjs`):** исправлен расчёт порога (`Math.max(1, Math.ceil(limit * 0.8))` и `used > 0`), убраны ложные предупреждения при нулевом расходе и малых лимитах (`limit = 1`).
+
+### 🔒 Безопасность и тесты
+
+- **Защита сторов Quorum от prototype pollution (`quorum/src/project-store.mjs`, `quorum/src/lab-store.mjs`):** обращения по ключам `__proto__`, `constructor`, `prototype` отклоняются с `404` и игнорируются при загрузке JSON.
+- **Тесты:** добавлен сьют `quorum/tests/audit-round5-fixes.test.mjs` (7 тестов, всего 192/192 в `npm run test:quorum`) и расширен `test/quorum-service.test.js` (+8 проверок, всего 121 проверка).
+
 ## [1.1.292] — 2026-12-03
 
 **Хотфикс запуска `.deb` на Linux Mint 22 / Ubuntu 24.04 (`exitCode: 132` / `/dev/shm` IPC) и защита отправки сообщений в закрытые/упавшие фреймы.**
@@ -3416,6 +3440,7 @@ AGENTS.md как граф на канве), и **цветной пульт** —
 [1.0.97]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.0.97
 [1.0.96]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.0.96
 [1.1.123]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.123
+[1.1.293]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.293
 [1.1.292]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.292
 [1.1.291]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.291
 [1.1.252]: https://github.com/DanielLetto2020/LiteEditorAI/releases/tag/v1.1.252
